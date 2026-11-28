@@ -52,4 +52,8 @@ type Post struct {
 	Title          string `json:"title"`
 	Body           string `json:"body"` // The raw text to be sent to the LLM
 	SellerUsername string `json:"seller_username"`
+	SellerFlair    string `json:"seller_flair"`
+	SellerSales    *int   `json:"seller_sales"`
+	SellerBuys     *int   `json:"seller_buys"`
+	SellerLegacy   *int   `json:"seller_legacy"`
 }

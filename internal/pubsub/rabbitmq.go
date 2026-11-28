@@ -54,7 +54,10 @@ func (r *RabbitMQClient) Close() {
 }
 
 func (r *RabbitMQClient) ConsumeFromClient(q string) (<-chan amqp.Delivery, error) {
-
+	// Leave queued work available to other workers until this consumer acknowledges.
+	if err := r.Channel.Qos(1, 0, false); err != nil {
+		return nil, err
+	}
 	msgs, err := r.Channel.Consume(
 		q,     // queue
 		"",    // consumer tag (empty for auto-generation)

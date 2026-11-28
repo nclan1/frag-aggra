@@ -17,7 +17,18 @@ import (
 
 func main() {
 	category := flag.String("category", "bottle", "portal to backfill: bottle or decant")
+	maxPosts := flag.Int("max-posts", 1000, "maximum number of [WTS] posts to queue (must be positive)")
+	maxAge := flag.Duration("max-age", 14*24*time.Hour, "maximum post age, e.g. 24h or 336h; 0 disables the age cutoff")
 	flag.Parse()
+	if *maxPosts <= 0 {
+		log.Fatal("max-posts must be positive")
+	}
+	if *maxAge < 0 {
+		log.Fatal("max-age must not be negative")
+	}
+	if flag.NArg() != 0 {
+		log.Fatal("unexpected positional arguments; use -h for backfill options")
+	}
 	subreddit, err := models.Category(*category).Subreddit()
 	if err != nil {
 		log.Fatal(err)
@@ -107,83 +118,68 @@ func main() {
 		log.Fatalf("Failed to bind queue with exchange: %v", err)
 	}
 
-	// jobPostings, err := scraper.FetchPost("fragranceswap", *repo, limitInt)
-	// if err != nil {
-	// 	log.Fatalf("Failed to fetch posts: %v", err)
-	// }
+	var cutoffDate time.Time
+	if *maxAge > 0 {
+		cutoffDate = time.Now().Add(-*maxAge)
+	}
+	log.Printf("Backfilling r/%s: max posts=%d, max age=%s (0s means no age cutoff)", subreddit, *maxPosts, *maxAge)
+	totalPublished, err := backfill(ctx, scraper, subreddit, limitInt, *maxPosts, cutoffDate, func(post models.Post) error {
+		return rmq.Publish2JSON(exchange, key, post, ctx)
+	})
+	if err != nil {
+		log.Fatalf("Backfill stopped after queuing %d jobs: %v", totalPublished, err)
+	}
+	log.Printf("Backfill complete. Queued %d total jobs; worker parsing may still be pending", totalPublished)
+}
 
-	// grab a cut off date
-	cutoffDate := time.Now().Add(-14 * 24 * time.Hour) // 2 weeks ago
-	maxPostLimit := 1000
+type postSource interface {
+	FetchPaginatedPosts(context.Context, string, int, string) ([]*scraper.RedditPost, error)
+	ContainsWTS(string) bool
+}
+
+func backfill(ctx context.Context, source postSource, subreddit string, pageSize, maxPostLimit int, cutoffDate time.Time, publish func(models.Post) error) (int, error) {
 	totalPublished := 0
 	afterToken := ""
-
-	log.Printf("Starting backfill. Cutoff date: %s, Max posts: %d", cutoffDate.Format(time.RFC3339), maxPostLimit)
 
 	for totalPublished < maxPostLimit {
 		log.Printf("Fetching page of posts (after: %s)...", afterToken)
 
-		posts, err := scraper.FetchPaginatedPosts(ctx, subreddit, limitInt, afterToken)
+		posts, err := source.FetchPaginatedPosts(ctx, subreddit, pageSize, afterToken)
 		if err != nil {
-			log.Printf("Error fetching historical posts, stopping: %v", err)
-			break
+			return totalPublished, err
 		}
 		if len(posts) == 0 {
 			log.Println("No more posts found, exiting...")
 			break
 		}
 
-		hitCutoffDate := false
-
 		for _, post := range posts {
-
-			//hit cut off date eyt
-			if post.Created.Time.Before(cutoffDate) {
-				log.Printf("Hit time cut-off, stopping backfill")
-				hitCutoffDate = true
-				break
+			if !cutoffDate.IsZero() && post.Created.Time.Before(cutoffDate) {
+				log.Println("Hit age cutoff, stopping backfill")
+				return totalPublished, nil
 			}
 
-			//check if past the upperbound fallback
-			if totalPublished >= maxPostLimit {
-				log.Printf("Parsed more than %d posts, stopping", maxPostLimit)
-				hitCutoffDate = true
-				break
-			}
-
-			//check if post has the wts tag to filter it out
-			if !scraper.ContainsWTS(post.Title) && !scraper.ContainsWTS(post.Body) {
-				// log.Printf("Skipping post %s without [WTS] in title or body", post.ID)
+			if !source.ContainsWTS(post.Title) && !source.ContainsWTS(post.Body) {
 				continue
 			}
 
-			job_post := models.Post{
-				PostID:         post.ID,
-				Subreddit:      subreddit,
-				URL:            "https://www.reddit.com" + post.Permalink,
-				Title:          post.Title,
-				Body:           post.Body,
-				SellerUsername: post.Author,
-			}
+			job_post := post.ListingPost(subreddit)
 
-			log.Printf("Published post ID %s", post.ID)
-			err := rmq.Publish2JSON(exchange, key, job_post, ctx)
+			err := publish(job_post)
 			if err != nil {
-				log.Printf("Error publishing post to RabbitMQ client with post ID %s: %v", post.ID, err)
-			} else {
-				totalPublished++
+				return totalPublished, err
+			}
+			totalPublished++
+			log.Printf("Queued post ID %s", post.ID)
+			if totalPublished >= maxPostLimit {
+				return totalPublished, nil
 			}
 		}
 
-		if hitCutoffDate {
-			break
-		}
-		// afterToken used as the achor point.
 		afterToken = posts[len(posts)-1].FullID
 		log.Printf("Published %d jobs so far. Sleeping for 2s...", totalPublished)
 		time.Sleep(2 * time.Second) // Being nice to Reddit's API
 	}
 
-	log.Printf("Backfill complete. Published %d total jobs", totalPublished)
-
+	return totalPublished, nil
 }

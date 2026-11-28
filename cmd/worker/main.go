@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"frag-aggra/internal/database"
 	"frag-aggra/internal/models"
 	"frag-aggra/internal/parser"
@@ -21,7 +22,8 @@ func main() {
 	_ = godotenv.Load()
 
 	// Create database connection
-	ctx := context.Background()
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
 	dbURL := os.Getenv("DATABASE_URL")
 
 	rmqUrl := os.Getenv("RABBITMQ_URL")
@@ -77,19 +79,21 @@ func main() {
 
 	msgs, err := rmq.ConsumeFromClient(q.Name)
 	if err != nil {
-		log.Fatalf("Error consuming and getting channel")
+		log.Fatalf("Error consuming queue: %v", err)
 	}
 
-	// add signal handling
-	sigChan := make(chan os.Signal, 1)
-	signal.Notify(sigChan, os.Interrupt, syscall.SIGTERM)
-
-	go func() {
-		for msg := range msgs {
-			// msg := <-msgs
-			jsonStr := string(msg.Body)
+	for {
+		select {
+		case <-ctx.Done():
+			log.Println("Shutting down...")
+			return
+		case msg, ok := <-msgs:
+			if !ok {
+				log.Println("RabbitMQ consumer closed")
+				return
+			}
 			var post models.Post
-			if err := json.Unmarshal([]byte(jsonStr), &post); err != nil {
+			if err := json.Unmarshal(msg.Body, &post); err != nil {
 				log.Printf("bad json: %v", err)
 				msg.Nack(false, false) //drop, dont requeu garbage
 				continue
@@ -99,47 +103,40 @@ func main() {
 				msg.Nack(false, false)
 				continue
 			}
-			// for _, post := range job_postings {
-			raw_input := post.Title + "\n" + post.Body
-			log.Printf("Post Title: %s\n", post.Title)
-			log.Printf("Post URL: %s\n", post.URL)
-			log.Printf("Post id: %s\n", post.PostID)
-			log.Printf("Parsing Reddit post content...")
-
-			exists, err := repo.PostExists(ctx, post.PostID)
-			if err != nil {
-				log.Printf("Error checking existence")
-				log.Printf("Error checking existence: %v", err) // what's the actual error?
-				msg.Nack(false, true)                           // requeue — db might be temporarily down
+			if err := processPost(ctx, repo, p, post); err != nil {
+				log.Printf("failed to process post %s: %v", post.PostID, err)
+				msg.Nack(false, true)
 				continue
-			}
-			if !exists {
-				parseCtx, cancel := context.WithTimeout(context.Background(), 300*time.Second)
-				parsed_listing, err := p.ParsePostContent(parseCtx, raw_input)
-				cancel()
-				if err != nil {
-					log.Printf("failed to parse post content: %v", err)
-					msg.Nack(false, true) // re-queue
-					continue
-				}
-				if parsed_listing == nil {
-					log.Printf("parser returned nil for post %s", post.PostID)
-					msg.Nack(false, true)
-					continue
-				}
-				if err := repo.InsertItem(ctx, post, *parsed_listing); err != nil {
-					log.Printf("failed to save post %s: %v", post.PostID, err)
-					msg.Nack(false, true)
-					continue
-				}
-				log.Printf("Finished parsing post %s", post.PostID)
-			} else {
-				log.Printf("Already seen, skipping")
 			}
 			msg.Ack(false)
 		}
-	}()
-	<-sigChan
-	log.Println("Shutting down gracefully...")
+	}
+}
 
+func processPost(ctx context.Context, repo *database.Repository, p *parser.Parser, post models.Post) error {
+	ctx, cancel := context.WithTimeout(ctx, 300*time.Second)
+	defer cancel()
+	claim, err := repo.ClaimPost(ctx, post)
+	if err != nil {
+		return fmt.Errorf("claim: %w", err)
+	}
+	if claim == nil {
+		log.Printf("Post %s already saved, skipping", post.PostID)
+		return nil
+	}
+	defer claim.Close()
+
+	log.Printf("Parsing post %s: %s", post.PostID, post.Title)
+	listing, err := p.ParsePostContent(ctx, post.Title+"\n"+post.Body)
+	if err != nil {
+		return fmt.Errorf("parse: %w", err)
+	}
+	if listing == nil {
+		return fmt.Errorf("parser returned nil")
+	}
+	if err := claim.Save(ctx, *listing); err != nil {
+		return fmt.Errorf("save: %w", err)
+	}
+	log.Printf("Finished parsing post %s", post.PostID)
+	return nil
 }

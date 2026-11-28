@@ -26,6 +26,12 @@
                 --line: #C4C1BA;
                 --ph: #D7D4CE;
                 --acc: #FF4F00;
+                --flair-fg: #923609;
+                --flair-bg: #F6DAC8;
+                --sales-fg: #126253;
+                --sales-bg: #D0E9DF;
+                --buys-fg: #254F99;
+                --buys-bg: #D8E5F8;
             }
             @media (prefers-color-scheme: dark) {
                 :root:not([data-theme="light"]) {
@@ -36,6 +42,12 @@
                     --line: #34332F;
                     --ph: #262523;
                     --acc: #FF5A1F;
+                    --flair-fg: #FFB38A;
+                    --flair-bg: #38271E;
+                    --sales-fg: #8CDEC4;
+                    --sales-bg: #19372E;
+                    --buys-fg: #A8C9FF;
+                    --buys-bg: #20304C;
                 }
             }
             :root[data-theme="dark"] {
@@ -46,6 +58,12 @@
                 --line: #34332F;
                 --ph: #262523;
                 --acc: #FF5A1F;
+                --flair-fg: #FFB38A;
+                --flair-bg: #38271E;
+                --sales-fg: #8CDEC4;
+                --sales-bg: #19372E;
+                --buys-fg: #A8C9FF;
+                --buys-bg: #20304C;
             }
             * { box-sizing: border-box; }
             html { background: var(--bg); color: var(--fg); }
@@ -113,9 +131,14 @@
             .listing-info { min-width: 0; }
             .listing-name { display: inline-block; font-weight: 500; font-size: 16px; line-height: 1.45; overflow-wrap: anywhere; }
             .listing-meta { display: flex; flex-wrap: wrap; gap: 4px 14px; color: var(--mut); font-size: 12px; margin-top: 5px; overflow-wrap: anywhere; }
+            .seller-history { gap: 4px 6px; align-items: center; }
+            .seller-flair { display: inline-block; max-width: 100%; padding: 3px 8px; border-radius: 4px; background: var(--flair-bg); color: var(--flair-fg); font-weight: 500; }
+            .seller-flair--sales { background: var(--sales-bg); color: var(--sales-fg); }
+            .seller-flair--buys { background: var(--buys-bg); color: var(--buys-fg); }
             .listing-size { font-size: 14px; overflow-wrap: anywhere; }
             .listing-price { font-size: 17px; font-weight: 500; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
             .listing-price.unlisted { font-size: 13px; font-weight: 400; color: var(--mut); }
+            .listing-unit-price { display: block; margin-top: 3px; color: var(--mut); font-size: 12px; font-weight: 400; }
             .listing-link { font-size: 13px; justify-self: end; display: inline-flex; align-items: center; min-height: 44px; }
             .state { padding: 58px 20px 62px; text-align: center; border-bottom: 1px solid var(--line); }
             .state h2 { font-size: 18px; font-weight: 500; margin-bottom: 7px; }
@@ -338,11 +361,32 @@
                 } catch (_) { return null; }
             }
 
-            function priceText(raw) {
+            function priceValue(raw) {
                 if (raw == null || String(raw).trim() === "") return null;
-                const value = Number(String(raw).replace(/^\$\s*/, "").replace(/,/g, ""));
+                const text = String(raw).trim();
+                if (!/^\$?\s*(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d+)?$/.test(text)) return null;
+                const value = Number(text.replace(/^\$\s*/, "").replace(/,/g, ""));
                 if (!Number.isFinite(value) || value < 0) return null;
+                return value;
+            }
+
+            function priceText(raw) {
+                const value = priceValue(raw);
+                if (value === null) return null;
                 return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", minimumFractionDigits: value % 1 ? 2 : 0, maximumFractionDigits: 2 }).format(value);
+            }
+
+            function unitPriceText(rawPrice, rawSize) {
+                const price = priceValue(rawPrice);
+                const size = /^(\d+(?:\.\d+)?)\s*(?:\/\s*(\d+(?:\.\d+)?)\s*)?ml$/i.exec(String(rawSize ?? "").trim());
+                if (price === null || !size) return null;
+                // X/Yml means X mL remaining, not the bottle's Y mL capacity.
+                const volume = Number(size[1]);
+                const capacity = size[2] === undefined ? volume : Number(size[2]);
+                const rate = price / volume;
+                if (!Number.isFinite(volume) || !Number.isFinite(capacity) || volume <= 0 || volume > capacity || !Number.isFinite(rate)) return null;
+                if (rate > 0 && rate < 0.01) return "<$0.01 / mL";
+                return `${new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(rate)} / mL`;
             }
 
             function renderRow(item) {
@@ -366,9 +410,29 @@
                     meta.append(time);
                 }
                 info.append(title, meta);
+                const reputation = element("div", "listing-meta seller-history");
+                reputation.title = "Saved community flair, collected with the listing or during a later backfill. Not a live reputation check; confirm on Reddit before buying.";
+                const counts = [
+                    [item.seller_sales, "sales"],
+                    [item.seller_buys, "buys"],
+                    [item.seller_legacy, "legacy"],
+                ];
+                const badges = counts
+                    .filter(([count]) => Number.isInteger(count) && count >= 0)
+                    .map(([count, label]) => element("span", `seller-flair seller-flair--${label}`, `${count.toLocaleString()} ${label}`));
+                if (badges.length) reputation.append(...badges, element("span", "", "flair snapshot"));
+                else reputation.textContent = "Seller history unavailable";
+                info.append(reputation);
                 const size = element("span", "listing-size", item.size || "Size unlisted");
                 const price = priceText(item.price);
                 const amount = element("span", `listing-price${price === null ? " unlisted" : ""}`, price === null ? (item.price === "See Spreadsheet" ? "See post for price" : "Price unlisted") : price);
+                const unitPrice = unitPriceText(item.price, item.size);
+                const unit = element("span", "listing-unit-price", unitPrice ?? "— / mL");
+                unit.title = unitPrice === null
+                    ? "Price per mL unavailable: requires a listed USD price and a known, positive volume in mL."
+                    : "Listed USD price divided by mL remaining, rounded to cents. Confirm volume and any extra shipping costs in the post.";
+                if (unitPrice === null) unit.setAttribute("aria-label", "Price per mL unavailable");
+                amount.append(unit);
                 const link = element(href ? "a" : "span", "listing-link", href ? "View post" : "No post link");
                 if (href) {
                     link.href = href;

@@ -11,6 +11,7 @@ services:
       - ${POSTGRES_DATA_DIR:-./pgdata}:/var/lib/postgresql/data
       - ./migrations/000001_create_listings_table.up.sql:/docker-entrypoint-initdb.d/001-schema.sql:ro
       - ./migrations/000002_add_post_source.up.sql:/docker-entrypoint-initdb.d/002-source.sql:ro
+      - ./migrations/000003_add_seller_flair.up.sql:/docker-entrypoint-initdb.d/003-seller-flair.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres"]
       interval: 10s
