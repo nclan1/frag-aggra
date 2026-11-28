@@ -17,7 +17,72 @@ One database and a shared pool of workers serve both portals; separate databases
 
 Requires Go 1.23+, PostgreSQL 15 (or Docker Compose), RabbitMQ, Reddit script-app credentials, and an OpenAI API key. The parser still uses `gpt-5-nano-2025-08-07` and its existing extraction rules.
 
-Copy `.env.example` to `.env` and replace the placeholders. For host-side commands, `DATABASE_URL` and `RABBITMQ_URL` must match the database and queue credentials. Docker Compose constructs its own internal connection URLs.
+Copy `.env.example` to `.env` and replace the placeholders. For host-side commands, `DATABASE_URL` and `RABBITMQ_URL` must match the database and queue credentials. Docker Compose constructs its own internal connection URLs. Use distinct URL-safe database/queue passwords (letters, digits, `_` or `-`), since Compose embeds them in those URLs. Changing `.env` passwords does not change credentials in existing database/queue storage.
+
+### Cloud server: first deployment
+
+Use an always-on Linux VM with persistent disk, Docker Engine, the Docker Compose plugin, Git, and Docker enabled at boot (`sudo systemctl enable --now docker` on systemd hosts). A starting estimate for light traffic and one worker is 2 vCPUs and 4 GB RAM; monitor disk, memory, queue depth, and OpenAI spend. Go does not need to be installed on the server; Docker builds the binaries.
+
+1. Clone this repository onto persistent disk. Keep the same directory and Compose project name on subsequent deployments so named volumes are reused.
+2. Copy `.env.example` to `.env`, fill in all credentials, and restrict it with `chmod 600 .env`. Generate separate random database/queue passwords, for example with `openssl rand -hex 32`. Set `SITE_ADDRESS` to your public hostname, such as `fragrances.example.com` (not the example value literally).
+3. Point that hostname's DNS A record to the VM. Only add an AAAA record if IPv6 is also configured correctly. Allow inbound TCP 80/443, optionally UDP 443 for HTTP/3, and SSH restricted to your IP in the cloud firewall. Do not expose 5432, 5672, or 15672. Allow outbound HTTPS for Reddit, OpenAI, and certificate issuance.
+4. On a **new, empty** database directory, start everything from the repository directory:
+
+```sh
+docker compose up -d --build
+```
+
+This starts PostgreSQL, RabbitMQ, the API, one worker, the scraper, and Caddy. Caddy replaces the old hardcoded Nginx/Let's Encrypt setup: it obtains and renews the hostname's HTTPS certificates automatically and redirects HTTP to HTTPS. No host Certbot installation or `/etc/letsencrypt` mount is needed. Both ports 80 and 443 must be reachable for normal certificate setup. Wait for issuance, then visit your HTTPS hostname. Use a direct DNS record while setting this up, rather than a third-party proxy. Existing host certificates are left untouched.
+
+All services use `restart: unless-stopped` and rotate container logs (three 10 MB files per container). They keep running after SSH disconnects and restart after a Docker/VM reboot unless deliberately stopped. Restart policies do not restart a merely unhealthy but still-running process; monitor the public `/api/v1/health` endpoint and logs. This remains a single-server deployment, not high availability.
+
+```sh
+docker compose ps
+docker compose logs --tail=100 api worker scraper frontend
+```
+
+PostgreSQL uses `POSTGRES_DATA_DIR`; RabbitMQ uses `rabbitmq_data`; Caddy stores certificate state in `caddy_data` and `caddy_config`. **Do not run `docker compose down -v` or delete those directories/volumes.** Ordinary `up --build` and `down` preserve them, but persistent storage is not a backup. Use a stable `RABBITMQ_HOSTNAME` so recreated queue containers can read the same node data.
+
+The public Reddit-search endpoint currently has no authentication or application rate limit and can queue paid parser work. For an untrusted public audience, put access controls/rate limits in front of it and configure OpenAI spending controls before opening access. This Docker configuration does not add those application protections.
+
+### Updating an existing cloud deployment
+
+Before the **first upgrade from the old Compose file**, record the queue's current hostname with `docker compose exec -T rabbitmq hostname` and set `RABBITMQ_HOSTNAME` in `.env` to that exact value. Keep the current queue credentials, `POSTGRES_DB`, `POSTGRES_DATA_DIR`, and project name. Otherwise RabbitMQ may start with a different node's empty queue data. Set `SITE_ADDRESS` to your existing public hostname; Caddy will obtain its own certificate.
+
+Stop ingestion/API before migrations, then take a backup. Pull the code, apply only migrations not already installed, and rebuild. For a database already on migrations 1 and 2, the pending migration is:
+
+```sh
+docker compose stop scraper worker api frontend
+# Take the database backup described below before proceeding.
+git pull --ff-only origin main
+docker compose up -d db rabbitmq
+docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 -1' < migrations/000003_add_seller_flair.up.sql
+docker compose up -d --build
+```
+
+Skip the migration command if migration 3 was already applied. Existing databases are **not** migrated automatically; never rerun the initial schema or blindly apply every migration. If there are no pending migrations, a normal update is `git pull --ff-only origin main` followed by `docker compose up -d --build`. Running `up` without `git pull` does not fetch new application code.
+
+### Backups and recovery
+
+Take PostgreSQL backups daily and before migrations. For example, with the database running:
+
+```sh
+umask 077
+mkdir -p "$HOME/fragaggra-backups"
+docker compose exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc' > "$HOME/fragaggra-backups/database-$(date -u +%Y%m%dT%H%M%SZ).dump"
+```
+
+Check the exit status before treating a dump as valid. Schedule this through cron/systemd using an absolute repository working directory, alert on failures, and copy successful backups to separate off-server storage. Encrypt and back up `.env` separately. Set retention for dumps and monitor disk space; only container logs are automatically rotated here. Test restoration into a **separate empty database**, using `pg_restore --exit-on-error --no-owner --no-acl`, before relying on backups. A database dump does not include pending RabbitMQ jobs or Caddy certificates; preserve their volumes, or drain ingestion before a planned move and allow Caddy to reissue certificates as needed.
+
+### Local development
+
+For Go programs running on your host, opt into localhost-only database/queue ports:
+
+```sh
+docker compose -f docker-compose.yml -f docker-compose.local.yml up -d db rabbitmq
+```
+
+Do not use the local override for cloud deployments. For a fully containerized local site without public DNS/certificates, set `SITE_ADDRESS=http://localhost` and run `docker compose up -d --build`. The default when `SITE_ADDRESS` is absent is `localhost`, which uses Caddy's local CA and is not trusted by browsers automatically.
 
 ### Recommended: start fresh without deleting the old database
 
@@ -32,7 +97,7 @@ DATABASE_URL=postgresql://postgres:your_secure_password@localhost:5432/fragrance
 Do not reuse a populated `pgdata-v2` directory if you want an empty database. The old `./pgdata` directory stays intact. Switching directories is not itself a backup; keep a separate database dump before making operational changes.
 
 ```sh
-docker compose up -d db rabbitmq
+docker compose -f docker-compose.yml -f docker-compose.local.yml up -d db rabbitmq
 ```
 
 On an **empty data directory only**, PostgreSQL automatically applies all three `.up.sql` migrations mounted by Compose. It does not run migrations against an already initialized data directory.
@@ -47,7 +112,7 @@ go run ./cmd/scraper
 
 The local API also serves the frontend at port 8080. You can browse an empty database without Reddit, RabbitMQ, or OpenAI configured; Reddit search reports unavailable until its integrations are connected.
 
-For the existing HTTPS deployment, `docker compose up -d --build` runs the services behind Nginx. `frontend/nginx.conf` still targets `fragaggra.chanrithya.com` and expects its Let's Encrypt certificates; use the Go API directly for local development instead of starting that frontend service.
+The Go API can serve local development directly; the cloud Compose frontend uses Caddy for static files, API proxying, and automatic HTTPS as described above.
 
 ### Concurrent parser workers
 
@@ -138,11 +203,13 @@ go run ./cmd/backfill -category decant -max-posts 200 -max-age 168h
 ```sh
 go test ./...
 go vet ./...
+node --test frontend/index.test.cjs
+PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -v
 TEST_DATABASE_URL='postgresql://postgres:password@localhost:5432/fragrance_database?sslmode=disable' go test -race ./...
 TEST_RABBITMQ_URL='amqp://frag:password@localhost:5672/' go test -race ./internal/pubsub
 ```
 
-The PostgreSQL integration test creates and removes its own isolated schema, without clearing existing tables. It checks migration compatibility, portal isolation (including a low-volume partial bottle), numeric price filtering and sorting, pagination counts, concurrent duplicate delivery, exclusive per-post claims, independent claims for different posts, claim release after failures, raw-post retention, and invalid-job rejection. Without `TEST_DATABASE_URL`, the integration test is skipped. The RabbitMQ test uses a temporary queue to check one-job prefetch, distribution between consumers, and redelivery after disconnect; it is skipped without `TEST_RABBITMQ_URL`. Live Reddit and paid OpenAI requests are not part of the automated tests.
+The PostgreSQL integration test creates and removes its own isolated schema, without clearing existing tables. It checks migration compatibility, portal isolation (including a low-volume partial bottle), numeric price filtering and sorting, pagination counts, concurrent duplicate delivery, exclusive per-post claims, independent claims for different posts, claim release after failures, raw-post retention, and invalid-job rejection. Without `TEST_DATABASE_URL`, the integration test is skipped. The RabbitMQ test uses a temporary queue to check one-job prefetch, distribution between consumers, and redelivery after disconnect; it is skipped without `TEST_RABBITMQ_URL`. Compose configuration tests require Python 3 and the Docker Compose CLI (no running Docker daemon) and check public ports, restart/log policies, persistence mounts, build paths, and the localhost-only override. Live Reddit and paid OpenAI requests are not part of the automated tests.
 
 ## Layout
 
@@ -150,3 +217,4 @@ The PostgreSQL integration test creates and removes its own isolated schema, wit
 - `internal/models`, `internal/parser`, `internal/scraper`, `internal/database`, `internal/pubsub`: shared pipeline.
 - `migrations`: ordered SQL migrations; `.down.sql` files are destructive rollbacks, not reset scripts.
 - `frontend/index.html`: both portals and their shared theme and filters.
+- `frontend/Caddyfile`: hostname-configured HTTPS and API proxy; `docker-compose.local.yml`: opt-in localhost ports for host-side development.

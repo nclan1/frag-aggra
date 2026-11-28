@@ -1,0 +1,9 @@
+# Opt in only when running Go commands on the host, not for a public deployment.
+services:
+  db:
+    ports:
+      - "127.0.0.1:5432:5432"
+  rabbitmq:
+    ports:
+      - "127.0.0.1:5672:5672"
+      - "127.0.0.1:15672:15672"
