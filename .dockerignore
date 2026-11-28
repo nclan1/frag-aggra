@@ -1,0 +1,7 @@
+.git
+.env
+.amp/in
+pgdata
+pgdata-v2
+pgdata-v2-local
+scraper

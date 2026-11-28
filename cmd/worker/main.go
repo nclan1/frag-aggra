@@ -94,6 +94,11 @@ func main() {
 				msg.Nack(false, false) //drop, dont requeu garbage
 				continue
 			}
+			if _, err := models.CategoryForSubreddit(post.Subreddit); err != nil {
+				log.Printf("rejecting job without a supported source: %v", err)
+				msg.Nack(false, false)
+				continue
+			}
 			// for _, post := range job_postings {
 			raw_input := post.Title + "\n" + post.Body
 			log.Printf("Post Title: %s\n", post.Title)
@@ -122,7 +127,11 @@ func main() {
 					msg.Nack(false, true)
 					continue
 				}
-				repo.InsertItem(ctx, post, *parsed_listing)
+				if err := repo.InsertItem(ctx, post, *parsed_listing); err != nil {
+					log.Printf("failed to save post %s: %v", post.PostID, err)
+					msg.Nack(false, true)
+					continue
+				}
 				log.Printf("Finished parsing post %s", post.PostID)
 			} else {
 				log.Printf("Already seen, skipping")

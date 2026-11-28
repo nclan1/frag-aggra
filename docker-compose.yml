@@ -4,11 +4,13 @@ services:
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-      POSTGRES_DB: fragrance_database
+      POSTGRES_DB: ${POSTGRES_DB:-fragrance_database}
     ports:
       - "5432:5432"
     volumes:
-      - ./pgdata:/var/lib/postgresql/data
+      - ${POSTGRES_DATA_DIR:-./pgdata}:/var/lib/postgresql/data
+      - ./migrations/000001_create_listings_table.up.sql:/docker-entrypoint-initdb.d/001-schema.sql:ro
+      - ./migrations/000002_add_post_source.up.sql:/docker-entrypoint-initdb.d/002-source.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres"]
       interval: 10s
@@ -40,7 +42,7 @@ services:
     expose:
       - "8080"
     environment:
-      DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD}@db:5432/fragrance_database
+      DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-fragrance_database}
       RABBITMQ_URL: amqp://${RABBITMQ_USER:-frag}:${RABBITMQ_PASSWORD:-your_secure_password}@rabbitmq:5672/
       OPENAI_API_KEY: ${OPENAI_API_KEY}
       REDDIT_CLIENT_ID: ${REDDIT_CLIENT_ID}
@@ -60,7 +62,7 @@ services:
       args:
         CMD: worker
     environment:
-      DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD}@db:5432/fragrance_database
+      DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-fragrance_database}
       RABBITMQ_URL: amqp://${RABBITMQ_USER:-frag}:${RABBITMQ_PASSWORD:-your_secure_password}@rabbitmq:5672/
       OPENAI_API_KEY: ${OPENAI_API_KEY}
     depends_on:

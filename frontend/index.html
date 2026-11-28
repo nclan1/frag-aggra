@@ -3,1473 +3,541 @@
     <head>
         <meta charset="UTF-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-        <title>FragAggra — Fragrance Marketplace</title>
-        <link
-            href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@300;400;500&family=Instrument+Serif:ital@0;1&display=swap"
-            rel="stylesheet"
-        />
+        <meta name="color-scheme" content="light dark" />
+        <title>FragAggra — Full size & decants</title>
+        <script>
+            // Apply a saved choice before painting; storage may be unavailable.
+            try {
+                const theme = localStorage.getItem("fragaggra-theme");
+                if (theme === "light" || theme === "dark") {
+                    document.documentElement.dataset.theme = theme;
+                }
+            } catch (_) {}
+        </script>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+        <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" />
         <style>
             :root {
-                --bg: #ece7df;          /* newsprint */
-                --paper: #f4f0e7;
-                --ink: #0a0a0a;
-                --ink2: #2a2a2a;
-                --muted: #5e5b54;
-                --rule: #0a0a0a;
-                --accent: #1a3fcb;      /* cobalt */
-                --accent2: #e8e2d2;
-                --error: #c0382b;
-                --green: #3aa86b;
-            }
-
-            * {
-                box-sizing: border-box;
-                margin: 0;
-                padding: 0;
-            }
-
-            body {
-                background: var(--bg);
-                color: var(--ink);
-                font-family: 'Space Grotesk', system-ui, sans-serif;
-                font-weight: 400;
-                font-size: 15px;
-                line-height: 1.5;
-                min-height: 100vh;
-                overflow-x: hidden;
-            }
-
-            .mono {
-                font-family: 'JetBrains Mono', monospace;
-                font-size: 11px;
-                letter-spacing: 0.05em;
-                text-transform: uppercase;
-            }
-
-            .display {
-                font-family: 'Space Grotesk', sans-serif;
-                font-weight: 700;
-                letter-spacing: -0.04em;
-                line-height: 0.9;
-            }
-
-            /* ─── HEADER ─── */
-            header {
-                position: sticky;
-                top: 0;
-                z-index: 100;
-                background: var(--bg);
-                border-bottom: 1.5px solid var(--ink);
-            }
-            .header-inner {
-                display: grid;
-                grid-template-columns: 1fr auto 1fr;
-                align-items: center;
-                padding: 14px 32px;
-                font-family: 'JetBrains Mono', monospace;
-                font-size: 11px;
-                letter-spacing: 0.05em;
-                text-transform: uppercase;
-            }
-            .header-left {
-                display: flex;
-                align-items: center;
-                gap: 10px;
-            }
-            .header-mark {
-                display: inline-block;
-                width: 14px;
-                height: 14px;
-                background: var(--accent);
-                border: 1.5px solid var(--ink);
-            }
-            .header-brand {
-                font-weight: 700;
-            }
-            .header-sub {
-                color: var(--muted);
-            }
-            .header-meta {
-                display: flex;
-                justify-content: flex-end;
-                gap: 14px;
-                color: var(--muted);
-            }
-            .header-meta strong {
-                color: var(--ink);
-                font-weight: 700;
-            }
-            .header-status {
-                color: var(--green);
-            }
-            .header-nav {
-                display: flex;
-                gap: 4px;
-                color: var(--muted);
-            }
-
-            /* ─── HERO ─── */
-            .hero {
-                border-bottom: 1.5px solid var(--ink);
-                position: relative;
-                padding: 32px 32px 24px;
-            }
-            .hero-grid-bg {
-                position: absolute;
-                inset: 0;
-                background-image: linear-gradient(to right, rgba(10, 10, 10, 0.06) 1px, transparent 1px);
-                background-size: 8.333% 100%;
-                pointer-events: none;
-            }
-            .hero-runlabel {
-                display: flex;
-                justify-content: space-between;
-                align-items: center;
-                margin-bottom: 24px;
-                position: relative;
-            }
-            .hero-runlabel-l {
-                display: flex;
-                gap: 20px;
-                color: var(--muted);
-            }
-            .hero-runlabel-r {
-                color: var(--muted);
-            }
-            .hero-title-row {
-                display: grid;
-                grid-template-columns: 1.6fr 1fr;
-                gap: 32px;
-                align-items: end;
-                position: relative;
-            }
-            .hero-title {
-                font-family: 'Space Grotesk', sans-serif;
-                font-weight: 700;
-                letter-spacing: -0.04em;
-                line-height: 0.9;
-                font-size: clamp(56px, 9vw, 128px);
-            }
-            .hero-title .ink-block {
-                background: var(--accent);
-                color: var(--bg);
-                padding: 0 0.12em;
-                display: inline-block;
-            }
-            .hero-title-sticker {
-                position: relative;
-                display: inline-block;
-            }
-            .hero-sticker {
-                position: absolute;
-                right: -1.4em;
-                top: 0.2em;
-                font-size: 11px;
-                font-family: 'JetBrains Mono', monospace;
-                letter-spacing: 0.05em;
-                text-transform: uppercase;
-                border: 1.5px solid var(--ink);
-                padding: 4px 8px;
-                background: var(--accent);
-                color: var(--bg);
-                transform: rotate(-3deg);
-                white-space: nowrap;
-                font-weight: 500;
-            }
-            .hero-tagline {
-                font-size: 18px;
-                line-height: 1.3;
-                font-weight: 500;
-                max-width: 380px;
-                color: var(--ink2);
-            }
-            .hero-tagline .accent {
-                color: var(--accent);
-                font-weight: 600;
-            }
-
-            /* ─── TICKER ─── */
-            .ticker {
-                background: var(--ink);
-                color: var(--bg);
-                font-family: 'JetBrains Mono', monospace;
-                font-size: 11px;
-                letter-spacing: 0.05em;
-                text-transform: uppercase;
-                padding: 12px 0;
-                overflow: hidden;
-                white-space: nowrap;
-                border-bottom: 1.5px solid var(--ink);
-            }
-            .ticker-track {
-                display: inline-block;
-                animation: marquee 50s linear infinite;
-            }
-            .ticker-track span {
-                margin-right: 48px;
-            }
-            @keyframes marquee {
-                from { transform: translateX(0); }
-                to { transform: translateX(-50%); }
-            }
-
-            /* ─── LAYOUT ─── */
-            .layout {
-                display: grid;
-                grid-template-columns: 320px 1fr;
-                min-height: calc(100vh - 88px);
-            }
-
-            /* ─── SIDEBAR ─── */
-            aside {
-                border-right: 1.5px solid var(--ink);
-                background: var(--paper);
-                position: sticky;
-                top: 0;
-                height: 100vh;
-                overflow-y: auto;
-                display: flex;
-                flex-direction: column;
-            }
-            aside::-webkit-scrollbar {
-                width: 8px;
-            }
-            aside::-webkit-scrollbar-track {
-                background: var(--paper);
-            }
-            aside::-webkit-scrollbar-thumb {
-                background: var(--ink);
-            }
-
-            .sidebar-header {
-                padding: 24px 24px 16px;
-                border-bottom: 1.5px solid var(--ink);
-                background: var(--ink);
-                color: var(--bg);
-            }
-            .sidebar-section-num {
-                font-family: 'JetBrains Mono', monospace;
-                font-size: 11px;
-                letter-spacing: 0.05em;
-                text-transform: uppercase;
-                color: var(--accent2);
-                margin-bottom: 8px;
-            }
-            .sidebar-section-num .accent-text {
-                color: var(--accent);
-                background: var(--bg);
-                padding: 1px 6px;
-                margin-right: 4px;
-            }
-            .sidebar-title {
-                font-family: 'Space Grotesk', sans-serif;
-                font-weight: 700;
-                letter-spacing: -0.03em;
-                line-height: 0.9;
-                font-size: 32px;
-            }
-
-            .filter-section {
-                padding: 20px 24px;
-                border-bottom: 1px dashed rgba(10, 10, 10, 0.25);
-            }
-            .filter-section:last-of-type {
-                border-bottom: 1.5px solid var(--ink);
-            }
-            .filter-label {
-                font-family: 'JetBrains Mono', monospace;
-                font-size: 11px;
-                letter-spacing: 0.05em;
-                text-transform: uppercase;
-                color: var(--muted);
-                margin-bottom: 10px;
-                display: flex;
-                justify-content: space-between;
-                align-items: center;
-            }
-            .filter-label-num {
-                color: var(--accent);
-                font-weight: 700;
-            }
-
-            .search-wrap {
-                position: relative;
-            }
-            .search-wrap svg {
-                position: absolute;
-                left: 12px;
-                top: 50%;
-                transform: translateY(-50%);
-                color: var(--muted);
-                pointer-events: none;
-            }
-
-            input[type="text"],
-            input[type="number"],
-            select {
-                background: var(--bg);
-                border: 1.5px solid var(--ink);
-                color: var(--ink);
-                font-family: 'JetBrains Mono', monospace;
-                font-size: 12px;
-                font-weight: 400;
-                width: 100%;
-                padding: 10px 12px;
-                outline: none;
-                transition: background 0.15s;
-                -moz-appearance: textfield;
-                letter-spacing: 0.02em;
-            }
-            input[type="number"]::-webkit-inner-spin-button,
-            input[type="number"]::-webkit-outer-spin-button {
-                -webkit-appearance: none;
-            }
-            .search-wrap input {
-                padding-left: 36px;
-            }
-            input:focus,
-            select:focus {
-                background: var(--accent2);
-                box-shadow: 3px 3px 0 var(--ink);
-                transform: translate(-2px, -2px);
-            }
-            input::placeholder {
-                color: var(--muted);
-            }
-
-            .price-row {
-                display: grid;
-                grid-template-columns: 1fr auto 1fr;
-                gap: 6px;
-                align-items: center;
-            }
-            .price-sep {
-                font-family: 'JetBrains Mono', monospace;
-                font-size: 14px;
-                color: var(--ink);
-                font-weight: 700;
-            }
-
-            select {
-                appearance: none;
-                background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%230a0a0a'/%3E%3C/svg%3E");
-                background-repeat: no-repeat;
-                background-position: right 12px center;
-                padding-right: 30px;
-                cursor: pointer;
-            }
-            select:focus {
-                background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%230a0a0a'/%3E%3C/svg%3E");
-                background-repeat: no-repeat;
-                background-position: right 12px center;
-            }
-            select option {
-                background: var(--bg);
-            }
-
-            .sidebar-actions {
-                padding: 20px 24px;
-                display: flex;
-                flex-direction: column;
-                gap: 8px;
-                margin-top: auto;
-                background: var(--paper);
-            }
-
-            .apply-btn {
-                background: var(--accent);
-                border: 1.5px solid var(--ink);
-                color: var(--bg);
-                font-family: 'JetBrains Mono', monospace;
-                font-size: 11px;
-                font-weight: 700;
-                letter-spacing: 0.08em;
-                text-transform: uppercase;
-                padding: 14px;
-                width: 100%;
-                cursor: pointer;
-                transition: all 0.15s;
-                box-shadow: 4px 4px 0 var(--ink);
-            }
-            .apply-btn:hover {
-                transform: translate(-2px, -2px);
-                box-shadow: 6px 6px 0 var(--ink);
-            }
-            .apply-btn:active {
-                transform: translate(0, 0);
-                box-shadow: 0 0 0 var(--ink);
-            }
-
-            .reset-btn {
-                background: var(--bg);
-                border: 1.5px solid var(--ink);
-                color: var(--ink);
-                font-family: 'JetBrains Mono', monospace;
-                font-size: 10px;
-                letter-spacing: 0.08em;
-                text-transform: uppercase;
-                padding: 10px;
-                width: 100%;
-                cursor: pointer;
-                transition: all 0.15s;
-            }
-            .reset-btn:hover {
-                background: var(--ink);
-                color: var(--bg);
-            }
-
-            /* ─── MAIN ─── */
-            main {
-                padding: 0;
-                background: var(--bg);
-                position: relative;
-            }
-
-            .status-bar {
-                display: grid;
-                grid-template-columns: 1fr auto;
-                align-items: center;
-                padding: 20px 32px;
-                border-bottom: 1.5px solid var(--ink);
-                background: var(--paper);
-                gap: 20px;
-            }
-            .status-text {
-                font-family: 'JetBrains Mono', monospace;
-                font-size: 11px;
-                letter-spacing: 0.05em;
-                text-transform: uppercase;
-                color: var(--ink);
-            }
-            .status-text strong {
-                color: var(--accent);
-                font-weight: 700;
-            }
-
-            .pagination-wrap {
-                display: flex;
-                align-items: center;
-                gap: 8px;
-                font-family: 'JetBrains Mono', monospace;
-            }
-            .page-btn {
-                background: var(--bg);
-                border: 1.5px solid var(--ink);
-                color: var(--ink);
-                font-family: 'JetBrains Mono', monospace;
-                font-size: 11px;
-                font-weight: 500;
-                padding: 8px 14px;
-                cursor: pointer;
-                letter-spacing: 0.05em;
-                text-transform: uppercase;
-                transition: all 0.15s;
-            }
-            .page-btn:hover:not(:disabled) {
-                background: var(--ink);
-                color: var(--bg);
-            }
-            .page-btn:disabled {
-                opacity: 0.3;
-                cursor: not-allowed;
-            }
-            #page-indicator {
-                font-size: 11px;
-                color: var(--muted);
-                letter-spacing: 0.05em;
-                text-transform: uppercase;
-                padding: 0 8px;
-                white-space: nowrap;
-            }
-
-            #error-banner {
-                display: none;
-                background: var(--accent);
-                color: var(--bg);
-                border-bottom: 1.5px solid var(--ink);
-                padding: 14px 32px;
-                font-family: 'JetBrains Mono', monospace;
-                font-size: 11px;
-                letter-spacing: 0.05em;
-                text-transform: uppercase;
-                font-weight: 500;
-            }
-
-            /* ─── GRID ─── */
-            .grid-wrap {
-                padding: 24px 32px 60px;
-            }
-            #listings-grid {
-                display: grid;
-                grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
-                gap: 16px;
-            }
-
-            /* ─── GROUP CARD ─── */
-            .group-card {
-                background: var(--paper);
-                border: 1.5px solid var(--ink);
-                display: flex;
-                flex-direction: column;
-                animation: fadeUp 0.4s ease both;
-                position: relative;
-                transition: transform 0.18s, box-shadow 0.18s;
-            }
-            .group-card:hover {
-                transform: translate(-3px, -3px);
-                box-shadow: 6px 6px 0 var(--ink);
-            }
-            @keyframes fadeUp {
-                from { opacity: 0; transform: translateY(8px); }
-                to { opacity: 1; transform: translateY(0); }
-            }
-
-            .group-header {
-                padding: 0;
-                cursor: pointer;
-                user-select: none;
-            }
-
-            .gh-toplabel {
-                display: flex;
-                justify-content: space-between;
-                padding: 8px 14px;
-                border-bottom: 1.5px solid var(--ink);
-                font-family: 'JetBrains Mono', monospace;
-                font-size: 10px;
-                letter-spacing: 0.05em;
-                text-transform: uppercase;
-                color: var(--muted);
-            }
-            .gh-fignum {
-                color: var(--accent);
-                font-weight: 700;
-            }
-
-            .gh-content {
-                padding: 18px 18px 16px;
-                display: flex;
-                flex-direction: column;
-                gap: 12px;
-            }
-
-            .gh-top {
-                display: flex;
-                align-items: flex-start;
-                justify-content: space-between;
-                gap: 12px;
-            }
-
-            .group-name {
-                font-family: 'Space Grotesk', sans-serif;
-                font-weight: 700;
-                letter-spacing: -0.03em;
-                font-size: 22px;
-                line-height: 1.05;
-                color: var(--ink);
-                flex: 1;
-            }
-
-            .chevron {
-                width: 20px;
-                height: 20px;
-                flex-shrink: 0;
-                color: var(--ink);
-                margin-top: 4px;
-                transition: transform 0.25s ease;
-                border: 1.5px solid var(--ink);
-                background: var(--bg);
-                padding: 2px;
-            }
-            .group-card.open .chevron {
-                transform: rotate(180deg);
-                background: var(--accent);
-                color: var(--bg);
-            }
-
-            .gh-bottom {
-                display: flex;
-                align-items: center;
-                justify-content: space-between;
-                gap: 8px;
-                flex-wrap: wrap;
-            }
-
-            .listing-count {
-                font-family: 'JetBrains Mono', monospace;
-                font-size: 10px;
-                letter-spacing: 0.05em;
-                text-transform: uppercase;
-                color: var(--ink);
-                background: var(--accent2);
-                border: 1px solid var(--ink);
-                padding: 3px 8px;
-            }
-            .listing-count strong {
-                color: var(--accent);
-                font-weight: 700;
-            }
-
-            .price-range {
-                font-family: 'JetBrains Mono', monospace;
-                font-size: 12px;
-                color: var(--ink);
-                font-weight: 700;
-                letter-spacing: 0.02em;
-            }
-            .price-range.tbd {
-                color: var(--muted);
-                font-weight: 400;
-                font-size: 10px;
-                text-transform: uppercase;
-            }
-
-            /* ─── EXPAND ─── */
-            .group-body {
-                display: grid;
-                grid-template-rows: 0fr;
-                transition: grid-template-rows 0.28s ease;
-                border-top: 1.5px solid var(--ink);
-                border-top-style: dashed;
-            }
-            .group-card:not(.open) .group-body {
-                border-top: none;
-            }
-            .group-card.open .group-body {
-                grid-template-rows: 1fr;
-            }
-            .group-body-inner {
-                overflow: hidden;
-            }
-
-            /* ─── LISTING ROW ─── */
-            .listing-row {
-                display: flex;
-                align-items: stretch;
-                border-top: 1px dashed rgba(10, 10, 10, 0.4);
-                text-decoration: none;
-                color: inherit;
-                transition: background 0.12s;
-                background: var(--paper);
-            }
-            .listing-row:first-child {
-                border-top: none;
-            }
-            .listing-row:hover {
-                background: var(--accent);
-                color: var(--bg);
-            }
-            .listing-row:hover .row-arrow {
-                transform: translateX(4px);
-            }
-            .listing-row:hover .row-seller span,
-            .listing-row:hover .row-seller,
-            .listing-row:hover .row-price,
-            .listing-row:hover .row-price.no-price,
-            .listing-row:hover .row-size,
-            .listing-row:hover .row-size.no-size {
-                color: var(--bg);
-            }
-
-            .row-main {
-                flex: 1;
-                padding: 12px 14px;
-                display: flex;
-                align-items: center;
-                justify-content: space-between;
-                gap: 12px;
-            }
-
-            .row-left {
-                display: flex;
-                flex-direction: column;
-                gap: 3px;
-            }
-
-            .row-size {
-                font-family: 'Space Grotesk', sans-serif;
-                font-weight: 600;
-                font-size: 14px;
-                color: var(--ink);
-                letter-spacing: -0.01em;
-            }
-            .row-size.no-size {
-                color: var(--muted);
-                font-style: italic;
-                font-weight: 400;
-                font-size: 12px;
-            }
-
-            .row-seller {
-                font-family: 'JetBrains Mono', monospace;
-                font-size: 10px;
-                color: var(--muted);
-                letter-spacing: 0.03em;
-                text-transform: uppercase;
-            }
-            .row-seller span {
-                color: var(--ink);
-                font-weight: 500;
-            }
-
-            .row-right {
-                display: flex;
-                align-items: center;
-                gap: 10px;
-            }
-
-            .row-price {
-                font-family: 'Space Grotesk', sans-serif;
-                font-weight: 700;
-                font-size: 18px;
-                color: var(--accent);
-                letter-spacing: -0.02em;
-                white-space: nowrap;
-            }
-            .row-price.no-price {
-                color: var(--muted);
-                font-size: 11px;
-                font-weight: 400;
-                text-transform: uppercase;
-                letter-spacing: 0.05em;
-                font-family: 'JetBrains Mono', monospace;
-            }
-
-            .row-arrow {
-                width: 14px;
-                height: 14px;
-                color: var(--ink);
-                flex-shrink: 0;
-                transition: transform 0.18s;
-            }
-
-            .reddit-badge {
-                padding: 0 14px;
-                display: flex;
-                align-items: center;
-                border-left: 1px dashed rgba(10, 10, 10, 0.4);
-                font-family: 'JetBrains Mono', monospace;
-                font-size: 9px;
-                letter-spacing: 0.05em;
-                text-transform: uppercase;
-                color: var(--muted);
-                gap: 6px;
-            }
-            .listing-row:hover .reddit-badge {
-                color: var(--bg);
-                border-left-color: var(--bg);
-            }
-            .reddit-icon {
-                width: 14px;
-                height: 14px;
-                flex-shrink: 0;
-            }
-
-            /* ─── STATES ─── */
-            .state-container {
-                grid-column: 1 / -1;
-                display: flex;
-                flex-direction: column;
-                align-items: center;
-                justify-content: center;
-                min-height: 360px;
-                gap: 16px;
-                background: var(--paper);
-                border: 1.5px solid var(--ink);
-                position: relative;
-            }
-            .state-icon {
-                font-family: 'Space Grotesk', sans-serif;
-                font-weight: 700;
-                font-size: 80px;
-                color: var(--ink);
-                line-height: 1;
-                letter-spacing: -0.05em;
-            }
-            .state-text {
-                font-family: 'JetBrains Mono', monospace;
-                font-size: 11px;
-                letter-spacing: 0.08em;
-                text-transform: uppercase;
-                color: var(--ink);
-                background: var(--accent);
-                color: var(--bg);
-                padding: 6px 14px;
-                border: 1.5px solid var(--ink);
-            }
-
-            .spinner {
-                width: 36px;
-                height: 36px;
-                border: 3px solid var(--ink);
-                border-top-color: var(--accent);
-                border-radius: 0;
-                animation: spin 0.8s linear infinite;
-            }
-            @keyframes spin {
-                to { transform: rotate(360deg); }
-            }
-
-            /* ─── FOOTER ─── */
-            .footer-rule {
-                border-top: 1.5px solid var(--ink);
-                background: var(--ink);
-                color: var(--bg);
-                font-family: 'JetBrains Mono', monospace;
-                font-size: 11px;
-                letter-spacing: 0.05em;
-                text-transform: uppercase;
-                padding: 12px 32px;
-                display: flex;
-                justify-content: space-between;
-                gap: 16px;
-                flex-wrap: wrap;
-            }
-            .footer-rule span {
-                color: var(--accent2);
-            }
-
-            /* ─── NAV TABS ─── */
-            .nav-tab {
-                cursor: pointer;
-                transition: color 0.15s;
-            }
-            .nav-tab:hover {
-                color: var(--accent);
-            }
-            .nav-tab.active {
-                color: var(--ink);
-                font-weight: 700;
-                text-decoration: underline;
-                text-underline-offset: 3px;
-            }
-
-            /* ─── FIND VIEW ─── */
-            .find-view {
-                max-width: 640px;
-                margin: 0 auto;
-                padding: 48px 32px 80px;
-            }
-            .find-view-header {
-                border-bottom: 1.5px solid var(--ink);
-                padding-bottom: 20px;
-                margin-bottom: 32px;
-            }
-            .find-view-title {
-                font-family: 'Space Grotesk', sans-serif;
-                font-weight: 700;
-                font-size: 56px;
-                letter-spacing: -0.04em;
-                line-height: 0.9;
-                margin-bottom: 12px;
-            }
-            .find-view-sub {
-                font-family: 'JetBrains Mono', monospace;
-                font-size: 11px;
-                letter-spacing: 0.05em;
-                text-transform: uppercase;
-                color: var(--muted);
-            }
-            .find-form {
-                display: flex;
-                flex-direction: column;
-                gap: 12px;
-            }
-            .find-status {
-                font-family: 'JetBrains Mono', monospace;
-                font-size: 11px;
-                letter-spacing: 0.05em;
-                text-transform: uppercase;
-                color: var(--muted);
-                min-height: 20px;
-                padding: 10px 0;
-            }
-            .find-status.success {
-                color: var(--green);
-            }
-            .find-status.error {
-                color: var(--error);
-            }
-            .find-row {
-                display: flex;
-                gap: 8px;
-                align-items: center;
-            }
-            .find-limit-label {
-                font-family: 'JetBrains Mono', monospace;
-                font-size: 11px;
-                letter-spacing: 0.05em;
-                text-transform: uppercase;
-                color: var(--muted);
-                white-space: nowrap;
-            }
-
-            /* ─── RESPONSIVE ─── */
-            @media (max-width: 880px) {
-                .layout {
-                    grid-template-columns: 1fr;
+                color-scheme: light;
+                --bg: #E9E7E3;
+                --fg: #1A1A19;
+                --mut: #55534F;
+                --line: #C4C1BA;
+                --ph: #D7D4CE;
+                --acc: #FF4F00;
+            }
+            @media (prefers-color-scheme: dark) {
+                :root:not([data-theme="light"]) {
+                    color-scheme: dark;
+                    --bg: #161615;
+                    --fg: #ECEAE6;
+                    --mut: #A29F98;
+                    --line: #34332F;
+                    --ph: #262523;
+                    --acc: #FF5A1F;
                 }
-                aside {
-                    position: static;
-                    height: auto;
-                    border-right: none;
-                    border-bottom: 1.5px solid var(--ink);
-                }
-                .header-inner {
-                    grid-template-columns: 1fr 1fr;
-                }
-                .header-nav {
-                    display: none;
-                }
-                .hero-title-row {
-                    grid-template-columns: 1fr;
-                    gap: 16px;
-                }
-                .hero {
-                    padding: 24px 20px 20px;
-                }
-                main, .grid-wrap {
-                    padding-left: 20px;
-                    padding-right: 20px;
-                }
-                .status-bar {
-                    padding: 16px 20px;
-                    flex-wrap: wrap;
-                }
+            }
+            :root[data-theme="dark"] {
+                color-scheme: dark;
+                --bg: #161615;
+                --fg: #ECEAE6;
+                --mut: #A29F98;
+                --line: #34332F;
+                --ph: #262523;
+                --acc: #FF5A1F;
+            }
+            * { box-sizing: border-box; }
+            html { background: var(--bg); color: var(--fg); }
+            body { margin: 0; font: 400 16px/1.5 "Inter Tight", system-ui, sans-serif; }
+            h1, h2, p { margin: 0; }
+            button, input, select { font: inherit; color: inherit; }
+            button, select, summary { cursor: pointer; }
+            button, a { -webkit-tap-highlight-color: transparent; }
+            a { color: inherit; text-underline-offset: 4px; }
+            a:hover { text-decoration-color: var(--acc); }
+            button, input, select { min-height: 44px; border: 1px solid var(--line); border-radius: 5px; background: var(--bg); }
+            button { padding: 9px 16px; font-weight: 500; }
+            button:hover:not(:disabled) { background: var(--ph); }
+            button:disabled { opacity: .45; cursor: not-allowed; }
+            input, select { width: 100%; min-width: 0; padding: 9px 12px; }
+            input::placeholder { color: var(--mut); opacity: 1; }
+            :focus-visible { outline: 2px solid var(--acc); outline-offset: 3px; }
+            ::selection { background: var(--acc); color: #161615; }
+            [hidden] { display: none !important; }
+            .container { max-width: 1120px; padding: 0 40px; margin: 0 auto; }
+            .muted { color: var(--mut); }
+            .meta { font: 400 11px/1.6 "JetBrains Mono", monospace; }
+            .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+            .skip { position: absolute; top: 8px; left: 20px; padding: 12px; background: var(--bg); transform: translateY(-200%); z-index: 10; }
+            .skip:focus { transform: none; }
+            .header { min-height: 76px; display: flex; align-items: center; justify-content: space-between; gap: 24px; border-bottom: 1px solid var(--line); }
+            .brand { font-size: 20px; font-weight: 600; letter-spacing: -.045em; text-decoration: none; }
+            .brand-dot { color: var(--acc); }
+            .theme { display: flex; align-items: center; gap: 10px; color: var(--mut); font-size: 13px; }
+            .theme select { width: auto; font-size: 13px; border: 0; padding-left: 4px; }
+            main { padding-top: 30px; }
+            .portals { display: flex; gap: 28px; border-bottom: 1px solid var(--line); }
+            .portal { position: relative; text-align: left; border: 0; border-radius: 0; padding: 0 0 16px; background: transparent; color: var(--mut); min-width: 150px; }
+            .portal:hover:not(:disabled) { background: transparent; color: var(--fg); }
+            .portal[aria-pressed="true"] { color: var(--fg); }
+            .portal[aria-pressed="true"]::after { content: ""; position: absolute; left: 0; bottom: -1px; width: 100%; height: 2px; background: var(--acc); }
+            .portal-name { display: block; font-size: 19px; font-weight: 500; letter-spacing: -.02em; }
+            .portal-source { display: block; margin-top: 3px; font-size: 12px; font-weight: 400; color: var(--mut); }
+            .section-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 26px 0 22px; }
+            h1 { font-size: 26px; font-weight: 500; line-height: 1.25; letter-spacing: -.025em; }
+            .section-heading p { margin-top: 6px; font-size: 14px; color: var(--mut); }
+            .source-link { font-size: 13px; white-space: nowrap; }
+            .filters { display: grid; grid-template-columns: minmax(180px, 1fr) 116px 116px 174px auto; align-items: end; gap: 12px; }
+            .field { display: flex; min-width: 0; flex-direction: column; gap: 6px; }
+            .field label { color: var(--mut); font-size: 12px; }
+            .primary { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+            .primary:hover:not(:disabled) { background: var(--mut); color: var(--bg); border-color: var(--mut); }
+            .filter-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 8px; }
+            .text-button { border-color: transparent; padding: 8px 0; color: var(--mut); font-size: 13px; text-decoration: underline; text-underline-offset: 4px; }
+            .text-button:hover:not(:disabled) { background: transparent; color: var(--fg); }
+            .filter-error { margin-top: 8px; font-size: 14px; }
+            .ingestion { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); margin: 10px 0 22px; }
+            .ingestion summary { width: fit-content; padding: 14px 0; color: var(--mut); font-size: 13px; }
+            .ingestion[open] summary { color: var(--fg); }
+            .ingestion p { max-width: 68ch; font-size: 13px; color: var(--mut); margin-bottom: 14px; }
+            .find-form { display: grid; grid-template-columns: minmax(0, 1fr) 125px auto; align-items: end; gap: 12px; max-width: 760px; }
+            .find-status { margin: 12px 0 16px; font-size: 14px; max-width: 75ch; }
+            .results-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 10px; }
+            .results-toolbar h2 { font-size: 14px; font-weight: 500; }
+            .results-toolbar button { min-height: 44px; }
+            .column-head, .listing-row { display: grid; grid-template-columns: minmax(0, 1fr) 100px 110px 90px; gap: 22px; align-items: center; }
+            .column-head { padding: 10px 0; color: var(--mut); font-size: 12px; border-bottom: 1px solid var(--line); }
+            .listings { list-style: none; padding: 0; margin: 0; }
+            .listing-row { padding: 19px 0; border-bottom: 1px solid var(--line); }
+            .listing-info { min-width: 0; }
+            .listing-name { display: inline-block; font-weight: 500; font-size: 16px; line-height: 1.45; overflow-wrap: anywhere; }
+            .listing-meta { display: flex; flex-wrap: wrap; gap: 4px 14px; color: var(--mut); font-size: 12px; margin-top: 5px; overflow-wrap: anywhere; }
+            .listing-size { font-size: 14px; overflow-wrap: anywhere; }
+            .listing-price { font-size: 17px; font-weight: 500; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+            .listing-price.unlisted { font-size: 13px; font-weight: 400; color: var(--mut); }
+            .listing-link { font-size: 13px; justify-self: end; display: inline-flex; align-items: center; min-height: 44px; }
+            .state { padding: 58px 20px 62px; text-align: center; border-bottom: 1px solid var(--line); }
+            .state h2 { font-size: 18px; font-weight: 500; margin-bottom: 7px; }
+            .state p { color: var(--mut); font-size: 14px; max-width: 52ch; margin: auto; }
+            .state button { margin-top: 18px; }
+            .pagination { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 24px 0 40px; }
+            .page-controls { display: flex; align-items: center; gap: 14px; }
+            #page-indicator { color: var(--mut); font-size: 13px; font-variant-numeric: tabular-nums; }
+            .per-page { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--mut); }
+            .per-page select { width: auto; font-size: 13px; }
+            footer { display: flex; justify-content: space-between; gap: 20px; padding: 22px 0 30px; border-top: 1px solid var(--line); color: var(--mut); font-size: 12px; }
+            footer p { max-width: 68ch; }
+            @media (max-width: 920px) {
+                .filters { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.2fr) auto; }
+                .search-field { grid-column: 1 / -1; }
+            }
+            @media (max-width: 600px) {
+                .container { padding: 0 20px; }
+                .header { min-height: 68px; gap: 12px; }
+                .theme { gap: 5px; font-size: 12px; }
+                main { padding-top: 24px; }
+                .portals { gap: 24px; }
+                .portal { flex: 1; min-width: 0; }
+                .portal-name { font-size: 18px; }
+                .portal-source { font-size: 11px; }
+                .section-heading { display: block; padding: 24px 0 20px; }
+                .source-link { display: inline-flex; align-items: center; min-height: 44px; margin-top: 4px; }
+                h1 { font-size: 24px; }
+                .filters { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+                .filters .primary { width: 100%; }
+                .find-form { grid-template-columns: minmax(0, 1fr) 105px; }
+                .find-form .primary { grid-column: 1 / -1; }
+                .column-head { display: none; }
+                .listing-row { grid-template-columns: minmax(0, 1fr) 100px; gap: 8px 14px; padding: 18px 0; }
+                .listing-info { grid-column: 1; grid-row: 1; }
+                .listing-price { grid-column: 2; grid-row: 1; text-align: right; align-self: start; }
+                .listing-size { grid-column: 1; grid-row: 2; font-size: 12px; color: var(--mut); }
+                .listing-link { grid-column: 2; grid-row: 2; }
+                .pagination { flex-wrap: wrap; padding-top: 20px; }
+                .page-controls { width: 100%; justify-content: space-between; gap: 8px; }
+                footer { flex-direction: column; gap: 8px; }
             }
         </style>
     </head>
     <body>
-        <header>
-            <div class="header-inner">
-                <div class="header-left">
-                    <span class="header-mark"></span>
-                    <span class="header-brand">fragaggra/mkt</span>
-                    <span class="header-sub">· vol.026</span>
-                </div>
-                <nav class="header-nav">
-                    <span class="nav-tab active" id="tab-catalog">[01] catalog</span>
-                    <span>·</span>
-                    <span class="nav-tab" id="tab-find">[02] find</span>
-                </nav>
-                <div class="header-meta">
-                    <span><strong id="result-count">—</strong> frags</span>
-                    <span>·</span>
-                    <span id="listing-total-meta"></span>
-                    <span>·</span>
-                    <span class="header-status">● live</span>
-                </div>
-            </div>
-        </header>
-
-        <section class="hero">
-            <div class="hero-grid-bg"></div>
-            <div class="hero-runlabel">
-                <div class="hero-runlabel-l">
-                    <span>vol/03</span>
-                    <span>iss/01</span>
-                    <span>↳ marketplace</span>
-                </div>
-                <div class="hero-runlabel-r">file: fragaggra.www / 2026</div>
-            </div>
-            <div class="hero-title-row">
-                <h1 class="hero-title">
-                    frag<span class="ink-block">aggra.</span>
-                </h1>
-                <p class="hero-tagline">
-                    a slow page for fragrance hunters. <span class="accent">aggregated reddit listings</span>, grouped by name, priced by sample. no scrolling for hours.
-                </p>
-            </div>
-        </section>
-
-        <div class="ticker">
-            <div class="ticker-track">
-                <span>✦ fragaggra · curated reddit listings</span>
-                <span>✦ updated continuously</span>
-                <span>✦ direct seller links</span>
-                <span>✦ samples · decants · full bottles</span>
-                <span>✦ fragaggra · curated reddit listings</span>
-                <span>✦ updated continuously</span>
-                <span>✦ direct seller links</span>
-                <span>✦ samples · decants · full bottles</span>
-            </div>
-        </div>
-
-        <div class="find-view" id="find-view" style="display:none">
-            <div class="find-view-header">
-                <div class="find-view-title">find a frag.</div>
-                <p class="find-view-sub">search reddit · [wts] posts get queued · check catalog in a moment</p>
-            </div>
-            <div class="find-form">
-                <div class="filter-label">
-                    <span><span class="filter-label-num">01</span> / keyword</span>
-                </div>
-                <div class="search-wrap">
-                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                        <circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" />
-                    </svg>
-                    <input id="find-input" type="text" placeholder="e.g. tobacco vanille, oud wood..." class="filter-input" />
-                </div>
-                <div class="find-row">
-                    <span class="find-limit-label">max results</span>
-                    <select id="find-limit" class="filter-input" style="width:auto">
-                        <option value="25">25</option>
-                        <option value="50">50</option>
-                        <option value="100">100</option>
+        <a href="#main" class="skip">Skip to listings</a>
+        <div class="container">
+            <header class="header">
+                <a class="brand" href="./" aria-label="FragAggra home">fragaggra<span class="brand-dot" aria-hidden="true">.</span></a>
+                <div class="theme">
+                    <label for="theme-select">Appearance</label>
+                    <select id="theme-select">
+                        <option value="system">System</option>
+                        <option value="light">Light</option>
+                        <option value="dark">Dark</option>
                     </select>
                 </div>
-                <button id="find-btn" class="apply-btn">search reddit →</button>
-                <div id="find-status" class="find-status"></div>
-            </div>
-        </div>
-
-        <div class="layout" id="catalog-view">
-            <aside>
-                <div class="sidebar-header">
-                    <div class="sidebar-section-num">
-                        <span class="accent-text">§</span>filter / sort
-                    </div>
-                    <div class="sidebar-title">narrow it<br/>down.</div>
-                </div>
-
-                <div class="filter-section">
-                    <div class="filter-label">
-                        <span><span class="filter-label-num">01</span> / search</span>
-                        <span>q</span>
-                    </div>
-                    <div class="search-wrap">
-                        <svg
-                            width="13"
-                            height="13"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            stroke-width="2"
-                        >
-                            <circle cx="11" cy="11" r="8" />
-                            <line x1="21" y1="21" x2="16.65" y2="16.65" />
-                        </svg>
-                        <input
-                            type="text"
-                            id="search-input"
-                            placeholder="sauvage, creed, oud..."
-                        />
-                    </div>
-                </div>
-
-                <div class="filter-section">
-                    <div class="filter-label">
-                        <span><span class="filter-label-num">02</span> / price</span>
-                        <span>usd</span>
-                    </div>
-                    <div class="price-row">
-                        <input
-                            type="number"
-                            id="min-price"
-                            placeholder="min $"
-                            min="0"
-                        />
-                        <span class="price-sep">→</span>
-                        <input
-                            type="number"
-                            id="max-price"
-                            placeholder="max $"
-                            min="0"
-                        />
-                    </div>
-                </div>
-
-                <div class="filter-section">
-                    <div class="filter-label">
-                        <span><span class="filter-label-num">03</span> / sort</span>
-                        <span>order</span>
-                    </div>
-                    <select id="sort-select">
-                        <option value="">newest first</option>
-                        <option value="price_asc">price: low → high</option>
-                        <option value="price_desc">price: high → low</option>
-                        <option value="name_asc">name: a → z</option>
-                    </select>
-                </div>
-
-                <div class="filter-section">
-                    <div class="filter-label">
-                        <span><span class="filter-label-num">04</span> / per page</span>
-                        <span>n</span>
-                    </div>
-                    <select id="limit-select">
-                        <option value="20">20 listings</option>
-                        <option value="40">40 listings</option>
-                        <option value="80">80 listings</option>
-                    </select>
-                </div>
-
-                <div class="sidebar-actions">
-                    <button class="apply-btn" id="apply-btn">
-                        [+] apply filters
+            </header>
+            <main id="main" tabindex="-1">
+                <nav class="portals" aria-label="Listing portals">
+                    <button type="button" class="portal" data-category="bottle" aria-pressed="true" aria-controls="portal-content">
+                        <span class="portal-name">Full size</span>
+                        <span class="portal-source">r/fragranceswap</span>
                     </button>
-                    <button class="reset-btn" id="reset-btn">↻ reset all</button>
-                </div>
-            </aside>
-
-            <main>
-                <div id="error-banner"></div>
-                <div class="status-bar">
-                    <div class="status-text" id="status-text">
-                        ◷ loading listings…
+                    <button type="button" class="portal" data-category="decant" aria-pressed="false" aria-controls="portal-content">
+                        <span class="portal-name">Decants</span>
+                        <span class="portal-source">r/decantswap</span>
+                    </button>
+                </nav>
+                <section id="portal-content" aria-labelledby="portal-title">
+                    <div class="section-heading">
+                        <div>
+                            <h1 id="portal-title">Full size listings</h1>
+                            <p id="portal-description">Browse bottles from r/fragranceswap.</p>
+                        </div>
+                        <a id="source-link" class="source-link" href="https://www.reddit.com/r/fragranceswap/" target="_blank" rel="noopener noreferrer">Visit r/fragranceswap<span class="sr-only"> (opens in a new tab)</span></a>
                     </div>
-                    <div class="pagination-wrap">
-                        <button class="page-btn" id="prev-btn" disabled>
-                            ← prev
-                        </button>
-                        <span id="page-indicator"></span>
-                        <button class="page-btn" id="next-btn" disabled>
-                            next →
-                        </button>
+                    <form id="filter-form" aria-label="Filter listings">
+                        <div class="filters">
+                            <div class="field search-field">
+                                <label for="search-input">Search saved listings</label>
+                                <input id="search-input" type="search" placeholder="Fragrance or brand" maxlength="200" />
+                            </div>
+                            <div class="field">
+                                <label for="min-price">Min price (USD)</label>
+                                <input id="min-price" type="number" min="0" step="0.01" placeholder="Any" inputmode="decimal" />
+                            </div>
+                            <div class="field">
+                                <label for="max-price">Max price (USD)</label>
+                                <input id="max-price" type="number" min="0" step="0.01" placeholder="Any" inputmode="decimal" />
+                            </div>
+                            <div class="field">
+                                <label for="sort-select">Sort by</label>
+                                <select id="sort-select">
+                                    <option value="newest">Newest first</option>
+                                    <option value="price_asc">Price: low to high</option>
+                                    <option value="price_desc">Price: high to low</option>
+                                    <option value="name_asc">Name: A to Z</option>
+                                </select>
+                            </div>
+                            <button class="primary" id="apply-btn" type="submit">Apply filters</button>
+                        </div>
+                        <p id="filter-error" class="filter-error" role="alert" hidden></p>
+                        <div class="filter-actions">
+                            <span class="meta muted">Prices as listed by sellers</span>
+                            <button id="reset-btn" class="text-button" type="button">Clear filters</button>
+                        </div>
+                    </form>
+                    <details class="ingestion" id="reddit-search">
+                        <summary>Not finding it? Search Reddit for more listings</summary>
+                        <p id="find-description">Search r/fragranceswap for sale posts to add to this portal. Processing runs in the background; results are not immediate.</p>
+                        <form id="find-form" class="find-form" aria-label="Search Reddit for more listings">
+                            <div class="field">
+                                <label for="find-input">Fragrance or brand</label>
+                                <input id="find-input" type="search" placeholder="e.g. Tobacco Vanille" required maxlength="200" />
+                            </div>
+                            <div class="field">
+                                <label for="find-limit">Max posts</label>
+                                <select id="find-limit">
+                                    <option value="25">25</option>
+                                    <option value="50">50</option>
+                                    <option value="100">100</option>
+                                </select>
+                            </div>
+                            <button id="find-btn" class="primary" type="submit">Search Reddit</button>
+                        </form>
+                        <div id="find-status" class="find-status" role="status" aria-live="polite"></div>
+                    </details>
+                    <div class="results-toolbar">
+                        <h2 id="status-text" role="status" aria-live="polite">Loading listings…</h2>
+                        <button id="refresh-btn" class="text-button" type="button">Refresh listings</button>
                     </div>
-                </div>
-
-                <div class="grid-wrap">
-                    <div id="listings-grid">
-                        <div class="state-container">
-                            <div class="spinner"></div>
-                            <div class="state-text">fetching listings</div>
+                    <div id="results" aria-busy="true">
+                        <div id="column-head" class="column-head" aria-hidden="true" hidden>
+                            <span>Fragrance / seller</span><span>Size</span><span>Price (USD)</span><span></span>
+                        </div>
+                        <ul id="listings-grid" class="listings" aria-label="Fragrance listings"></ul>
+                        <div id="list-state" class="state">
+                            <h2 id="state-title">Loading full size listings…</h2>
+                            <p id="state-message">Fetching saved listings from r/fragranceswap.</p>
+                            <button type="button" id="retry-btn" hidden>Try again</button>
                         </div>
                     </div>
-                </div>
-
-                <div class="footer-rule">
-                    <span>© fragaggra · 2026</span>
-                    <span>set in space grotesk + jetbrains mono</span>
-                    <span>v.03 / printed on the web</span>
-                </div>
+                    <div class="pagination">
+                        <div class="page-controls" role="group" aria-label="Pagination">
+                            <button id="prev-btn" type="button" disabled>Previous</button>
+                            <span id="page-indicator">Page —</span>
+                            <button id="next-btn" type="button" disabled>Next</button>
+                        </div>
+                        <div class="per-page">
+                            <label for="limit-select">Per page</label>
+                            <select id="limit-select">
+                                <option value="20">20</option>
+                                <option value="40">40</option>
+                                <option value="80">80</option>
+                            </select>
+                        </div>
+                    </div>
+                </section>
             </main>
+            <footer>
+                <p>Independent Reddit listing index. Confirm price, availability, and seller reputation on the original post before buying.</p>
+                <span>fragaggra</span>
+            </footer>
         </div>
-
+        <noscript><p class="container">JavaScript is needed to load listings and search Reddit. You can browse <a href="https://www.reddit.com/r/fragranceswap/">r/fragranceswap</a> or <a href="https://www.reddit.com/r/decantswap/">r/decantswap</a> directly.</p></noscript>
         <script>
-            const API_BASE = "/api/v1";
-
-            let state = {
-                page: 1,
-                limit: 20,
-                search: "",
-                minPrice: "",
-                maxPrice: "",
-                sort: "",
-                loading: false,
+            const $ = (id) => document.getElementById(id);
+            const portals = {
+                bottle: { name: "Full size", source: "r/fragranceswap", description: "Browse bottles from r/fragranceswap." },
+                decant: { name: "Decant", source: "r/decantswap", description: "Browse decants from r/decantswap." },
             };
+            const state = { category: "bottle", page: 1, limit: 20, q: "", minPrice: "", maxPrice: "", sort: "newest", loading: false, totalPages: 1 };
+            let listingController;
+            let listingRequest = 0;
+            let portalVersion = 0;
+            let ingestionRequest = 0;
+            const themeSelect = $("theme-select");
+            themeSelect.value = document.documentElement.dataset.theme || "system";
+            themeSelect.addEventListener("change", () => {
+                const theme = themeSelect.value;
+                if (theme === "system") delete document.documentElement.dataset.theme;
+                else document.documentElement.dataset.theme = theme;
+                try { localStorage.setItem("fragaggra-theme", theme); } catch (_) {}
+            });
 
-            const grid = document.getElementById("listings-grid");
-            const searchInput = document.getElementById("search-input");
-            const minPriceInput = document.getElementById("min-price");
-            const maxPriceInput = document.getElementById("max-price");
-            const sortSelect = document.getElementById("sort-select");
-            const limitSelect = document.getElementById("limit-select");
-            const applyBtn = document.getElementById("apply-btn");
-            const resetBtn = document.getElementById("reset-btn");
-            const prevBtn = document.getElementById("prev-btn");
-            const nextBtn = document.getElementById("next-btn");
-            const resultCount = document.getElementById("result-count");
-            const statusText = document.getElementById("status-text");
-            const errorBanner = document.getElementById("error-banner");
-            const pageIndicator = document.getElementById("page-indicator");
-            const listingTotal = document.getElementById("listing-total-meta");
-
-            // ── Helpers ──
-            function esc(s) {
-                return String(s || "")
-                    .replace(/&/g, "&amp;")
-                    .replace(/</g, "&lt;")
-                    .replace(/>/g, "&gt;")
-                    .replace(/"/g, "&quot;");
+            function showState(title, message, retry = false) {
+                $("listings-grid").replaceChildren();
+                $("column-head").hidden = true;
+                $("list-state").hidden = false;
+                $("state-title").textContent = title;
+                $("state-message").textContent = message;
+                $("retry-btn").hidden = !retry;
             }
 
-            function parsePrice(raw) {
-                const n = parseFloat(String(raw || "").replace(/[^0-9.]/g, ""));
-                return isNaN(n) ? null : n;
-            }
-
-            function fmtPrice(raw) {
-                const n = parsePrice(raw);
-                return n != null ? "$" + n.toFixed(0) : null;
+            function updatePagination() {
+                $("prev-btn").disabled = state.loading || state.page <= 1;
+                $("next-btn").disabled = state.loading || state.page >= state.totalPages;
             }
 
             function buildURL() {
-                const p = new URLSearchParams();
-                p.set("page", state.page);
-                p.set("limit", state.limit);
-                if (state.search) p.set("q", state.search);
-                if (state.minPrice) p.set("min_price", state.minPrice);
-                if (state.maxPrice) p.set("max_price", state.maxPrice);
-                if (state.sort) p.set("sort", state.sort);
-                return `${API_BASE}/listings?${p}`;
+                const params = new URLSearchParams({ category: state.category, page: state.page, limit: state.limit, sort: state.sort });
+                if (state.q) params.set("q", state.q);
+                if (state.minPrice !== "") params.set("min_price", state.minPrice);
+                if (state.maxPrice !== "") params.set("max_price", state.maxPrice);
+                return `/api/v1/listings?${params}`;
             }
 
-            // ── Group by name ──
-            function groupListings(listings) {
-                const map = new Map();
-                for (const item of listings) {
-                    const key = (item.name || "Unknown").trim().toLowerCase();
-                    if (!map.has(key))
-                        map.set(key, {
-                            name: (item.name || "Unknown").trim(),
-                            items: [],
-                        });
-                    map.get(key).items.push(item);
-                }
-                return [...map.values()];
+            function element(tag, className, text) {
+                const node = document.createElement(tag);
+                node.className = className;
+                if (text !== undefined) node.textContent = text;
+                return node;
             }
 
-            // ── Render helpers ──
-            function priceRange(items) {
-                const prices = items
-                    .map((i) => parsePrice(i.price))
-                    .filter((n) => n != null);
-                if (!prices.length)
-                    return `<span class="price-range tbd">price tbd</span>`;
-                const lo = Math.min(...prices),
-                    hi = Math.max(...prices);
-                return `<span class="price-range">${lo === hi ? "$" + lo.toFixed(0) : "$" + lo.toFixed(0) + " – $" + hi.toFixed(0)}</span>`;
+            function safeURL(raw) {
+                try {
+                    const url = new URL(raw);
+                    return ["https:", "http:"].includes(url.protocol) ? url.href : null;
+                } catch (_) { return null; }
+            }
+
+            function priceText(raw) {
+                if (raw == null || String(raw).trim() === "") return null;
+                const value = Number(String(raw).replace(/^\$\s*/, "").replace(/,/g, ""));
+                if (!Number.isFinite(value) || value < 0) return null;
+                return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", minimumFractionDigits: value % 1 ? 2 : 0, maximumFractionDigits: 2 }).format(value);
             }
 
             function renderRow(item) {
-                const price = fmtPrice(item.price);
-                const href = item.url || item.post_url || null;
-                const tag = href ? "a" : "div";
-                const attrs = href
-                    ? `href="${esc(href)}" target="_blank" rel="noopener noreferrer"`
-                    : "";
-
-                return `
-    <${tag} class="listing-row" ${attrs} onclick="event.stopPropagation()">
-      <div class="row-main">
-        <div class="row-left">
-          <div class="${item.size ? "row-size" : "row-size no-size"}">
-            ${item.size ? esc(item.size) : "size unlisted"}
-          </div>
-          ${
-              item.seller
-                  ? `<div class="row-seller">u/<span>${esc(item.seller)}</span></div>`
-                  : ""
-          }
-        </div>
-        <div class="row-right">
-          <div class="${price ? "row-price" : "row-price no-price"}">${price || "tbd"}</div>
-          ${
-              href
-                  ? `
-          <svg class="row-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M5 12h14M12 5l7 7-7 7"/>
-          </svg>`
-                  : ""
-          }
-        </div>
-      </div>
-      ${
-          href
-              ? `
-      <div class="reddit-badge" title="open reddit post">
-        <svg class="reddit-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <rect x="3" y="3" width="18" height="18"/>
-          <path d="M9 9h6M9 13h6M9 17h3"/>
-        </svg>
-        rdt
-      </div>`
-              : ""
-      }
-    </${tag}>`;
+                const row = element("li", "listing-row");
+                const info = element("div", "listing-info");
+                const href = safeURL(item.url);
+                const name = item.name || "Untitled listing";
+                const title = element(href ? "a" : "span", "listing-name", name);
+                if (href) {
+                    title.href = href;
+                    title.target = "_blank";
+                    title.rel = "noopener noreferrer";
+                    title.append(element("span", "sr-only", " (opens Reddit in a new tab)"));
+                }
+                const meta = element("div", "listing-meta");
+                meta.append(element("span", "", item.seller ? `u/${String(item.seller).replace(/^u\//, "")}` : "Seller unlisted"));
+                const date = item.created_at ? new Date(item.created_at) : null;
+                if (date && !Number.isNaN(date.getTime())) {
+                    const time = element("time", "", date.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }));
+                    time.dateTime = date.toISOString();
+                    meta.append(time);
+                }
+                info.append(title, meta);
+                const size = element("span", "listing-size", item.size || "Size unlisted");
+                const price = priceText(item.price);
+                const amount = element("span", `listing-price${price === null ? " unlisted" : ""}`, price === null ? (item.price === "See Spreadsheet" ? "See post for price" : "Price unlisted") : price);
+                const link = element(href ? "a" : "span", "listing-link", href ? "View post" : "No post link");
+                if (href) {
+                    link.href = href;
+                    link.target = "_blank";
+                    link.rel = "noopener noreferrer";
+                    link.setAttribute("aria-label", `View Reddit post for ${name} (opens in a new tab)`);
+                }
+                row.append(info, size, amount, link);
+                return row;
             }
 
-            function renderCard(group, idx) {
-                const fignum = String(idx + 1).padStart(2, '0');
-                return `
-    <div class="group-card" style="animation-delay:${Math.min(idx * 30, 400)}ms">
-      <div class="group-header" onclick="this.closest('.group-card').classList.toggle('open')">
-        <div class="gh-toplabel">
-          <span><span class="gh-fignum">fig.${fignum}</span> · fragrance</span>
-          <span>${group.items.length} ↗</span>
-        </div>
-        <div class="gh-content">
-          <div class="gh-top">
-            <div class="group-name">${esc(group.name)}</div>
-            <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <polyline points="6 9 12 15 18 9"/>
-            </svg>
-          </div>
-          <div class="gh-bottom">
-            <div class="listing-count"><strong>${group.items.length}</strong> listing${group.items.length !== 1 ? "s" : ""}</div>
-            ${priceRange(group.items)}
-          </div>
-        </div>
-      </div>
-      <div class="group-body">
-        <div class="group-body-inner">
-          ${group.items.map(renderRow).join("")}
-        </div>
-      </div>
-    </div>`;
-            }
-
-            // ── Fetch ──
             async function fetchListings() {
-                if (state.loading) return;
+                listingController?.abort();
+                listingController = new AbortController();
+                const request = ++listingRequest;
+                const portal = portals[state.category];
                 state.loading = true;
-                errorBanner.style.display = "none";
-                grid.innerHTML = `<div class="state-container"><div class="spinner"></div><div class="state-text">loading</div></div>`;
-                statusText.textContent = "◷ fetching…";
-
+                $("results").setAttribute("aria-busy", "true");
+                $("status-text").textContent = `Loading ${portal.name.toLowerCase()} listings…`;
+                $("page-indicator").textContent = "Page —";
+                showState(`Loading ${portal.name.toLowerCase()} listings…`, `Fetching saved listings from ${portal.source}.`);
+                updatePagination();
                 try {
-                    const res = await fetch(buildURL());
-                    if (!res.ok) throw new Error(`server error ${res.status}`);
-                    const json = await res.json();
-                    const listings = json.data || [];
-                    const meta = json.meta || {};
-                    const page = meta.page || state.page;
-                    const totalCount = meta.total_count || 0;
-                    const totalPages = Math.max(1, Math.ceil(totalCount / state.limit));
-
-                    if (!listings.length) {
-                        grid.innerHTML = `<div class="state-container"><div class="state-icon">◈</div><div class="state-text">no listings found</div></div>`;
-                        resultCount.textContent = "0";
-                        listingTotal.textContent = "";
-                        statusText.textContent = "◌ no results";
-                    } else {
-                        const groups = groupListings(listings);
-                        grid.innerHTML = groups
-                            .map((g, i) => renderCard(g, i))
-                            .join("");
-                        resultCount.textContent = totalCount.toLocaleString();
-                        listingTotal.textContent = `${totalPages.toLocaleString()} pg`;
-                        statusText.innerHTML = `▼ <strong>${groups.length}</strong> fragrance${groups.length !== 1 ? "s" : ""} on this page · <strong>${totalCount.toLocaleString()}</strong> total listing${totalCount !== 1 ? "s" : ""}`;
+                    const response = await fetch(buildURL(), { signal: listingController.signal });
+                    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+                    const json = await response.json();
+                    if (request !== listingRequest) return;
+                    if (!Array.isArray(json.data) || !json.meta || !Number.isInteger(json.meta.total_count) || json.meta.total_count < 0) {
+                        throw new Error("Invalid listing response");
                     }
-
-                    pageIndicator.textContent = `[ pg ${page} / ${totalPages} ]`;
-                    prevBtn.disabled = page <= 1;
-                    nextBtn.disabled = page >= totalPages;
-                } catch (err) {
-                    grid.innerHTML = `<div class="state-container"><div class="state-icon">◈</div><div class="state-text">error loading</div></div>`;
-                    errorBanner.style.display = "block";
-                    errorBanner.textContent = `⚠ ${err.message || "failed to load. is the api running?"}`;
-                    statusText.textContent = "✕ error";
-                    resultCount.textContent = "—";
+                    const total = json.meta.total_count;
+                    state.totalPages = Math.max(1, Math.ceil(total / state.limit));
+                    // Deletions can make a previously valid last page disappear.
+                    if (state.page > state.totalPages) {
+                        state.page = state.totalPages;
+                        return fetchListings();
+                    }
+                    if (json.data.length) {
+                        $("list-state").hidden = true;
+                        $("column-head").hidden = false;
+                        $("listings-grid").replaceChildren(...json.data.map(renderRow));
+                        const first = (state.page - 1) * state.limit + 1;
+                        const last = first + json.data.length - 1;
+                        $("status-text").textContent = `${first.toLocaleString()}–${last.toLocaleString()} of ${total.toLocaleString()} listings`;
+                    } else {
+                        $("status-text").textContent = "0 listings";
+                        const filtered = state.q || state.minPrice !== "" || state.maxPrice !== "";
+                        showState(filtered ? "No matching listings" : "No saved listings yet", filtered ? "Try another fragrance, widen the price range, or clear your filters." : `Search ${portal.source} using the Reddit search above to queue posts, then refresh listings after processing.`);
+                    }
+                    $("page-indicator").textContent = `Page ${state.page} of ${state.totalPages.toLocaleString()}`;
+                } catch (error) {
+                    if (request !== listingRequest || error.name === "AbortError") return;
+                    state.totalPages = 1;
+                    $("status-text").textContent = "Listings unavailable";
+                    showState("Couldn’t load listings", `The listing service did not return usable results for ${portal.source}. Try again or visit the source subreddit.`, true);
                 } finally {
-                    state.loading = false;
+                    if (request === listingRequest) {
+                        state.loading = false;
+                        $("results").setAttribute("aria-busy", "false");
+                        updatePagination();
+                    }
                 }
             }
 
-            // ── Events ──
-            applyBtn.addEventListener("click", () => {
-                state.search = searchInput.value.trim();
-                state.minPrice = minPriceInput.value;
-                state.maxPrice = maxPriceInput.value;
-                state.sort = sortSelect.value;
-                state.limit = parseInt(limitSelect.value);
+            function clearFilters() {
+                $("filter-form").reset();
+                $("filter-error").hidden = true;
+                Object.assign(state, { page: 1, q: "", minPrice: "", maxPrice: "", sort: "newest" });
+            }
+
+            document.querySelectorAll(".portal").forEach((button) => {
+                button.addEventListener("click", () => {
+                    if (state.category === button.dataset.category) return;
+                    state.category = button.dataset.category;
+                    portalVersion++;
+                    const portal = portals[state.category];
+                    document.querySelectorAll(".portal").forEach((item) => item.setAttribute("aria-pressed", String(item === button)));
+                    $("portal-title").textContent = `${portal.name} listings`;
+                    $("portal-description").textContent = portal.description;
+                    $("source-link").href = `https://www.reddit.com/${portal.source}/`;
+                    $("source-link").replaceChildren(document.createTextNode(`Visit ${portal.source}`), element("span", "sr-only", " (opens in a new tab)"));
+                    $("find-description").textContent = `Search ${portal.source} for sale posts to add to this portal. Processing runs in the background; results are not immediate.`;
+                    // An in-flight POST may still queue its original source. Never imply cancellation.
+                    ingestionRequest++;
+                    $("find-btn").disabled = false;
+                    $("find-status").textContent = "";
+                    $("find-form").reset();
+                    $("reddit-search").open = false;
+                    clearFilters();
+                    fetchListings();
+                });
+            });
+
+            $("filter-form").addEventListener("submit", (event) => {
+                event.preventDefault();
+                const min = $("min-price").value;
+                const max = $("max-price").value;
+                if (min !== "" && max !== "" && Number(min) > Number(max)) {
+                    $("filter-error").textContent = "Minimum price must be no higher than maximum price.";
+                    $("filter-error").hidden = false;
+                    $("min-price").focus();
+                    return;
+                }
+                $("filter-error").hidden = true;
+                Object.assign(state, { page: 1, q: $("search-input").value.trim(), minPrice: min, maxPrice: max, sort: $("sort-select").value });
+                fetchListings();
+            });
+            $("reset-btn").addEventListener("click", () => { clearFilters(); fetchListings(); });
+            $("refresh-btn").addEventListener("click", fetchListings);
+            $("retry-btn").addEventListener("click", fetchListings);
+            $("limit-select").addEventListener("change", () => {
+                state.limit = Number($("limit-select").value);
                 state.page = 1;
                 fetchListings();
             });
-
-            resetBtn.addEventListener("click", () => {
-                searchInput.value = "";
-                minPriceInput.value = "";
-                maxPriceInput.value = "";
-                sortSelect.value = "";
-                limitSelect.value = "20";
-                Object.assign(state, {
-                    search: "",
-                    minPrice: "",
-                    maxPrice: "",
-                    sort: "",
-                    limit: 20,
-                    page: 1,
-                });
+            $("prev-btn").addEventListener("click", () => {
+                if (state.loading || state.page <= 1) return;
+                state.page--;
                 fetchListings();
+                $("status-text").scrollIntoView({ block: "start" });
             });
-
-            searchInput.addEventListener("keydown", (e) => {
-                if (e.key === "Enter") applyBtn.click();
-            });
-
-            let debounce;
-            searchInput.addEventListener("input", () => {
-                clearTimeout(debounce);
-                debounce = setTimeout(() => {
-                    state.search = searchInput.value.trim();
-                    state.page = 1;
-                    fetchListings();
-                }, 420);
-            });
-
-            prevBtn.addEventListener("click", () => {
-                if (state.page > 1) {
-                    state.page--;
-                    fetchListings();
-                    scrollTo(0, 0);
-                }
-            });
-            nextBtn.addEventListener("click", () => {
+            $("next-btn").addEventListener("click", () => {
+                if (state.loading || state.page >= state.totalPages) return;
                 state.page++;
                 fetchListings();
-                scrollTo(0, 0);
+                $("status-text").scrollIntoView({ block: "start" });
             });
 
-            fetchListings();
-
-            // ── Tab switching ──
-            const catalogView = document.getElementById("catalog-view");
-            const findView = document.getElementById("find-view");
-            const tabCatalog = document.getElementById("tab-catalog");
-            const tabFind = document.getElementById("tab-find");
-
-            tabCatalog.addEventListener("click", () => {
-                catalogView.style.display = "";
-                findView.style.display = "none";
-                tabCatalog.classList.add("active");
-                tabFind.classList.remove("active");
-            });
-
-            tabFind.addEventListener("click", () => {
-                catalogView.style.display = "none";
-                findView.style.display = "";
-                tabFind.classList.add("active");
-                tabCatalog.classList.remove("active");
-            });
-
-            // ── Find / search ──
-            const findInput = document.getElementById("find-input");
-            const findBtn = document.getElementById("find-btn");
-            const findStatus = document.getElementById("find-status");
-            const findLimit = document.getElementById("find-limit");
-
-            async function searchFragrance() {
-                const keyword = findInput.value.trim();
-                if (!keyword) return;
-
-                findBtn.disabled = true;
-                findStatus.className = "find-status";
-                findStatus.textContent = "◷ searching reddit…";
-
+            $("find-form").addEventListener("submit", async (event) => {
+                event.preventDefault();
+                if ($("find-btn").disabled) return;
+                const keyword = $("find-input").value.trim();
+                if (!keyword) {
+                    $("find-status").textContent = "Enter a fragrance or brand to search Reddit.";
+                    $("find-input").focus();
+                    return;
+                }
+                const category = state.category;
+                const source = portals[category].source;
+                const version = portalVersion;
+                const request = ++ingestionRequest;
+                $("find-btn").disabled = true;
+                $("find-status").textContent = `Searching ${source} for “${keyword}”…`;
                 try {
-                    const res = await fetch("/api/v1/search", {
+                    const response = await fetch("/api/v1/search", {
                         method: "POST",
                         headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({ keyword, limit: parseInt(findLimit.value) }),
+                        body: JSON.stringify({ keyword, limit: Number($("find-limit").value), category }),
                     });
-                    if (!res.ok) throw new Error(`server error ${res.status}`);
-                    const json = await res.json();
-                    findStatus.className = "find-status success";
-                    findStatus.innerHTML = `✓ found <strong>${json.found}</strong> [wts] post${json.found !== 1 ? "s" : ""} · queued <strong>${json.queued}</strong> for processing · check the catalog in a moment`;
-                } catch (err) {
-                    findStatus.className = "find-status error";
-                    findStatus.textContent = `✕ ${err.message}`;
+                    if (version !== portalVersion || request !== ingestionRequest) return;
+                    if (response.status === 503) {
+                        $("find-status").textContent = "Reddit search is unavailable. The service needs Reddit and RabbitMQ configured; you can still browse saved listings.";
+                        return;
+                    }
+                    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+                    const json = await response.json();
+                    if (version !== portalVersion || request !== ingestionRequest) return;
+                    if (!Number.isInteger(json.found) || json.found < 0 || !Number.isInteger(json.queued) || json.queued < 0 || json.category !== category) throw new Error("Invalid search response");
+                    $("find-status").textContent = json.queued > 0
+                        ? `Found ${json.found} sale posts in ${source}; queued ${json.queued} for processing. Refresh listings in a moment. New listings may not match your current filters.`
+                        : `Found ${json.found} sale posts in ${source}; no new posts were queued. Try another keyword or browse the saved listings.`;
+                } catch (_) {
+                    if (version !== portalVersion || request !== ingestionRequest) return;
+                    $("find-status").textContent = `Couldn’t confirm the search in ${source}. Posts may still have been queued; refresh listings before trying again.`;
                 } finally {
-                    findBtn.disabled = false;
+                    if (version === portalVersion && request === ingestionRequest) $("find-btn").disabled = false;
                 }
-            }
-
-            findBtn.addEventListener("click", searchFragrance);
-            findInput.addEventListener("keydown", (e) => {
-                if (e.key === "Enter") searchFragrance();
             });
+            fetchListings();
         </script>
     </body>
 </html>

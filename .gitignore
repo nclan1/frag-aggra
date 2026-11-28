@@ -28,6 +28,7 @@ go.work.sum
 .env
 
 pgdata/
+pgdata-v2/
 
 
 # Editor/IDE

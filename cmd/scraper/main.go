@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"frag-aggra/internal/models"
 	"frag-aggra/internal/pubsub"
 	"frag-aggra/internal/routing"
 	"frag-aggra/internal/scraper"
@@ -77,8 +78,15 @@ func main() {
 }
 
 func poll(ctx context.Context, sc *scraper.RedditScraper, rmq *pubsub.RabbitMQClient, exchange, key string, limit int) {
-	log.Println("polling r/fragranceswap...")
-	posts, err := sc.FetchPost("fragranceswap", limit)
+	for _, category := range []models.Category{models.Bottle, models.Decant} {
+		subreddit, _ := category.Subreddit()
+		pollSubreddit(ctx, sc, rmq, exchange, key, subreddit, limit)
+	}
+}
+
+func pollSubreddit(ctx context.Context, sc *scraper.RedditScraper, rmq *pubsub.RabbitMQClient, exchange, key, subreddit string, limit int) {
+	log.Printf("polling r/%s...", subreddit)
+	posts, err := sc.FetchPost(subreddit, limit)
 	if err != nil {
 		log.Printf("failed to fetch posts: %v", err)
 		return

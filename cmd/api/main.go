@@ -5,21 +5,30 @@ import (
 	"encoding/json"
 	"fmt"
 	"frag-aggra/internal/database"
+	"frag-aggra/internal/models"
 	"frag-aggra/internal/pubsub"
 	"frag-aggra/internal/routing"
 	"frag-aggra/internal/scraper"
 	"log"
+	"math"
 	"net/http"
 	"os"
 	"strconv"
+	"strings"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 )
 
-type Item struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
+func parsePrice(raw string) (*float64, error) {
+	if raw == "" {
+		return nil, nil
+	}
+	price, err := strconv.ParseFloat(raw, 64)
+	if err != nil || price < 0 || math.IsNaN(price) || math.IsInf(price, 0) {
+		return nil, fmt.Errorf("price must be a non-negative number")
+	}
+	return &price, nil
 }
 
 func main() {
@@ -91,22 +100,38 @@ func main() {
 		r.Get("/listings", func(w http.ResponseWriter, r *http.Request) {
 			// 1. Parse Query Parameters
 			query := r.URL.Query()
+			category := models.Category(query.Get("category"))
+			if category == "" {
+				category = models.Bottle
+			}
+			if _, err := category.Subreddit(); err != nil {
+				http.Error(w, err.Error(), http.StatusBadRequest)
+				return
+			}
 
 			limit, _ := strconv.Atoi(query.Get("limit"))
 			if limit <= 0 {
 				limit = 20
 			} // default limit
+			if limit > 100 {
+				limit = 100
+			}
 
 			page, _ := strconv.Atoi(query.Get("page"))
 			if page <= 0 {
 				page = 1
 			} // default page
 
-			minPrice, _ := strconv.ParseFloat(query.Get("min_price"), 64)
-			maxPrice, _ := strconv.ParseFloat(query.Get("max_price"), 64)
+			minPrice, minErr := parsePrice(query.Get("min_price"))
+			maxPrice, maxErr := parsePrice(query.Get("max_price"))
+			if minErr != nil || maxErr != nil || (minPrice != nil && maxPrice != nil && *minPrice > *maxPrice) || page-1 > math.MaxInt/limit {
+				http.Error(w, "invalid price range or page", http.StatusBadRequest)
+				return
+			}
 
 			// 2. Construct Filter
 			filter := database.ListingFilter{
+				Category: category,
 				Search:   query.Get("q"),
 				MinPrice: minPrice,
 				MaxPrice: maxPrice,
@@ -125,6 +150,8 @@ func main() {
 			total, err := repo.CountListings(r.Context(), filter)
 			if err != nil {
 				log.Printf("failed to count listings: %v", err)
+				http.Error(w, "Failed to count listings", http.StatusInternalServerError)
+				return
 			}
 
 			// 4. Return standardized JSON response
@@ -146,18 +173,27 @@ func main() {
 			}
 
 			var req struct {
-				Keyword string `json:"keyword"`
-				Limit   int    `json:"limit"`
+				Keyword  string          `json:"keyword"`
+				Limit    int             `json:"limit"`
+				Category models.Category `json:"category"`
 			}
-			if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Keyword == "" {
+			if err := json.NewDecoder(r.Body).Decode(&req); err != nil || strings.TrimSpace(req.Keyword) == "" {
 				http.Error(w, "invalid request: keyword required", http.StatusBadRequest)
+				return
+			}
+			if req.Category == "" {
+				req.Category = models.Bottle
+			}
+			subreddit, err := req.Category.Subreddit()
+			if err != nil {
+				http.Error(w, err.Error(), http.StatusBadRequest)
 				return
 			}
 			if req.Limit <= 0 || req.Limit > 100 {
 				req.Limit = 25
 			}
 
-			posts, err := sc.SearchPosts(r.Context(), "fragranceswap", req.Keyword, req.Limit)
+			posts, err := sc.SearchPosts(r.Context(), subreddit, req.Keyword, req.Limit)
 			if err != nil {
 				log.Printf("failed to search reddit: %v", err)
 				http.Error(w, "failed to search reddit", http.StatusInternalServerError)
@@ -175,35 +211,20 @@ func main() {
 
 			w.Header().Set("Content-Type", "application/json")
 			json.NewEncoder(w).Encode(map[string]any{
-				"queued":  queued,
-				"found":   len(posts),
-				"keyword": req.Keyword,
+				"queued":   queued,
+				"found":    len(posts),
+				"keyword":  req.Keyword,
+				"category": req.Category,
 			})
 		})
 	})
-	// 4. Routes
+	// Serve the same frontend locally without requiring the production TLS proxy.
 	r.Get("/", func(w http.ResponseWriter, r *http.Request) {
-		w.Write([]byte("Welcome to the Frag Aggra API!"))
-	})
-
-	r.Get("/listings", func(w http.ResponseWriter, r *http.Request) {
-
-		//query the database
-	})
-
-	r.Get("/items", func(w http.ResponseWriter, r *http.Request) {
-		// In a real app, you would query your Postgres DB here
-		items := []Item{
-			{ID: "1", Name: "Fragrance A"},
-			{ID: "2", Name: "Aggregator B"},
-		}
-
-		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(items)
+		http.ServeFile(w, r, "frontend/index.html")
 	})
 
 	// 5. Start the Server
 	// IMPORTANT: This must match the EXPOSE 8080 in your Dockerfile
 	fmt.Println("Server running on port 8080...")
-	http.ListenAndServe(":8080", r)
+	log.Fatal(http.ListenAndServe(":8080", r))
 }

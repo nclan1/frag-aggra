@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"flag"
 	"frag-aggra/internal/models"
 	"frag-aggra/internal/pubsub"
 	"frag-aggra/internal/routing"
@@ -15,7 +16,12 @@ import (
 )
 
 func main() {
-
+	category := flag.String("category", "bottle", "portal to backfill: bottle or decant")
+	flag.Parse()
+	subreddit, err := models.Category(*category).Subreddit()
+	if err != nil {
+		log.Fatal(err)
+	}
 	log.Println("Starting one-time backfill job...")
 
 	//grabbing all the environment variables
@@ -117,7 +123,7 @@ func main() {
 	for totalPublished < maxPostLimit {
 		log.Printf("Fetching page of posts (after: %s)...", afterToken)
 
-		posts, err := scraper.FetchPaginatedPosts(ctx, "fragranceswap", limitInt, afterToken)
+		posts, err := scraper.FetchPaginatedPosts(ctx, subreddit, limitInt, afterToken)
 		if err != nil {
 			log.Printf("Error fetching historical posts, stopping: %v", err)
 			break
@@ -153,7 +159,8 @@ func main() {
 
 			job_post := models.Post{
 				PostID:         post.ID,
-				URL:            post.URL,
+				Subreddit:      subreddit,
+				URL:            "https://www.reddit.com" + post.Permalink,
 				Title:          post.Title,
 				Body:           post.Body,
 				SellerUsername: post.Author,

@@ -17,6 +17,8 @@ FROM alpine:latest
 RUN apk add --no-cache ca-certificates
 
 COPY --from=builder /frag-app /usr/bin/frag-app
+COPY frontend/index.html /app/frontend/index.html
+WORKDIR /app
 
 EXPOSE 8080
 

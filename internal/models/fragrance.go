@@ -1,5 +1,36 @@
 package models
 
+import "fmt"
+
+type Category string
+
+const (
+	Bottle Category = "bottle"
+	Decant Category = "decant"
+)
+
+func (c Category) Subreddit() (string, error) {
+	switch c {
+	case Bottle:
+		return "fragranceswap", nil
+	case Decant:
+		return "decantswap", nil
+	default:
+		return "", fmt.Errorf("category must be bottle or decant")
+	}
+}
+
+func CategoryForSubreddit(subreddit string) (Category, error) {
+	switch subreddit {
+	case "fragranceswap":
+		return Bottle, nil
+	case "decantswap":
+		return Decant, nil
+	default:
+		return "", fmt.Errorf("unsupported subreddit %q", subreddit)
+	}
+}
+
 // Perfume represents a single fragrance item for sale.
 type Perfume struct {
 	Name   string   `json:"name" jsonschema_description:"The standardized full brand and perfume name (e.g., 'Tom Ford Tobacco Vanille'). Apply all standardization rules."`
@@ -16,6 +47,7 @@ type FragranceListing struct {
 
 type Post struct {
 	PostID         string `json:"post_id"`
+	Subreddit      string `json:"subreddit"`
 	URL            string `json:"url"`
 	Title          string `json:"title"`
 	Body           string `json:"body"` // The raw text to be sent to the LLM

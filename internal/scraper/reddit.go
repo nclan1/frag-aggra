@@ -62,7 +62,8 @@ func (r *RedditScraper) FetchPost(subreddit string, limit int) ([]models.Post, e
 
 		job_posting := models.Post{
 			PostID:         post.ID,
-			URL:            post.URL,
+			Subreddit:      subreddit,
+			URL:            "https://www.reddit.com" + post.Permalink,
 			Title:          post.Title,
 			Body:           post.Body,
 			SellerUsername: post.Author,
@@ -110,7 +111,8 @@ func (r *RedditScraper) SearchPosts(ctx context.Context, subreddit, keyword stri
 		}
 		results = append(results, models.Post{
 			PostID:         post.ID,
-			URL:            post.URL,
+			Subreddit:      subreddit,
+			URL:            "https://www.reddit.com" + post.Permalink,
 			Title:          post.Title,
 			Body:           post.Body,
 			SellerUsername: post.Author,
